@@ -1,0 +1,218 @@
+namespace office
+
+priv const COCOA: u32 = 0x533340
+
+pub fn caption(mut v: ui.View<Msg>, key:str, label:str, ink:u32, size:f32, w:f32, h:f32) {
+    let font = ui.Font.aligned(size,16,.Center)
+    let width = v.measure_text(label,font)
+    let scaled = if width > w { size*w/width } else { size }
+    let st = v.style(ui.Style { color: .Some(color(ink)), font: ui.Font.aligned(scaled,16,.Center) })
+    v.text_box(key,label,.Fixed { pt: w },.Fixed { pt: h },st)
+}
+
+@derive(Copy)
+priv enum Badge { Full, Close, Open, Selected, Other }
+
+priv fn badge_art(mut c:ui.canvas.Ctx, u:f32, w:f32, kind:Badge, lit:bool) {
+    let p=Stamp { x:0.0,y:0.0,u }
+    let (base,shadow,light) = match kind {
+        .Close => (0xff9689u32,0xc65863u32,0xffccb3u32)
+        .Open => (0x8be4b0u32,0x469481u32,0xd1ffd1u32)
+        .Selected => (0x8be4b0u32,0x469481u32,0xd1ffd1u32)
+        .Other => (0xffdf96u32,0xd18750u32,0xfff4cbu32)
+        .Full => (0xa5dfefu32,0x628bbfu32,0xe3fff9u32)
+    }
+    p.soft(mut c,1.0,2.0,w-2.0,17.0,COCOA)
+    p.soft(mut c,0.0,0.0,w,18.0,COCOA)
+    p.soft(mut c,1.0,1.0,w-2.0,16.0,shadow)
+    p.soft(mut c,1.0,1.0,w-2.0,14.0,if lit { light } else { base })
+    p.put(mut c,3.0,1.0,w-6.0,1.0,light)
+    p.put(mut c,2.0,2.0,2.0,1.0,light)
+    match kind {
+        .Full => {
+            for i in 0..4 {
+                let x=5.0+8.0*(i%2).to_f32()
+                let y=4.0+7.0*(i/2).to_f32()
+                p.put(mut c,x-2.0*(i%2).to_f32(),y,4.0,2.0,COCOA)
+                p.put(mut c,x,y-2.0*(i/2).to_f32(),2.0,4.0,COCOA)
+            }
+        }
+        .Close => {
+            for i in 0..7 {
+                let t=i.to_f32()
+                p.put(mut c,6.0+t,5.0+t,2.0,2.0,COCOA)
+                p.put(mut c,12.0-t,5.0+t,2.0,2.0,COCOA)
+            }
+        }
+        .Open | .Selected | .Other => ()
+    }
+}
+
+priv fn chip(mut v:ui.View<Msg>, kind:Badge, key:str, label:str, w:f32, u:f32, move msg:Msg) {
+    let box=ui.Box { w:.Fixed { pt:w*u }, h:.Fixed { pt:19.0*u } }
+    v.stack(key,box) { mut v =>
+        let lit=v.hover_within(v.scope_id())
+        v.canvas("button",ui.Size { w:w*u,h:19.0*u }) { mut c,_ => badge_art(mut c,u,w,kind,lit) }
+        if !(kind is .Full) && !(kind is .Close) {
+            v.row("ink",ui.Box { h:.Fixed { pt:16.5*u },align:.Center }) { mut v =>
+                caption(mut v,"label",label,COCOA,9.0*u,w*u,13.0*u)
+            }
+        }
+        hit(mut v,label,box,u,move msg)
+    }
+}
+
+pub fn hit(mut v:ui.View<Msg>,label:str,box:ui.Box,u:f32,move msg:Msg) {
+    let clear=ui.Color.from_rgb(0,0.0)
+    let st=v.style(ui.Style { bg:.Some(clear),hover_bg:.Some(clear),color:.Some(clear),font:ui.Font.sized(u,16) })
+    v.button_box("tap",label,box.w,box.h,st,move msg)
+}
+
+pub fn preferences(mut v:ui.View<Msg>,u:f32,id:bool) {
+    v.row("settings",ui.Box { gap:3.0*u,align:.Center,justify:.Center }) { mut v =>
+        chip(mut v,if id { .Other } else { .Selected },"english","EN",20.0,u,.Language { id:false })
+        chip(mut v,if id { .Selected } else { .Other },"indonesian","ID",20.0,u,.Language { id:true })
+        chip(mut v,.Full,"full",tr(id,"Fullscreen","Layar penuh"),20.0,u,.Full)
+    }
+}
+
+// Break on words first. Also handle unspaced paths and multibyte titles.
+priv fn fit(mut v:ui.View<Msg>, t:str, width:f32, font:ui.Font) -> str {
+    if v.measure_text(t,font) <= width { return t.clone() }
+    let low:u64=0
+    let high=t.len()
+    while low+1<high {
+        let mid=(low+high)/2
+        if v.measure_text(clip(t,mid),font) <= width { low=mid } else { high=mid }
+    }
+    clip(t,low)
+}
+
+priv fn lines(mut v:ui.View<Msg>, source:str, width:f32, font:ui.Font, count:u64) -> Vec<str> {
+    let rows:Vec<str>=[]
+    let rest=std.text.trim(std.text.replace(std.text.replace(source,"\n"," "),"\r"," "))
+    while rest.len()>0 {
+        let line=fit(mut v,rest,width,font)
+        if rows.len()+1==count || line==rest || line.len()<="…".len() { rows.push(move line); break }
+        let bytes:[u8]=rest
+        // fit adds the three UTF-8 bytes of the ellipsis to a shortened line.
+        let end=line.len()-"…".len()
+        let split=end
+        while split>0 && bytes[split]!=32 { split-=1 }
+        if split>end/2 { end=split }
+        rows.push(std.text.from_utf8_slice(bytes[0..end]) ?? "")
+        let tail=std.text.from_utf8_slice(bytes[end..bytes.len()]) ?? ""
+        rest=std.text.trim(tail)
+    }
+    rows
+}
+
+pub fn paragraph(mut v:ui.View<Msg>, key:str, source:str, width:f32, size:f32, count:u64, ink:u32) {
+    let font=ui.Font.aligned(size,17,.Center)
+    let rows=lines(mut v,source,width*0.96,font,count)
+    let st=v.style(ui.Style { color:.Some(color(ink)),font })
+    v.col(key,ui.Box { w:.Fixed { pt:width }, h:.Fixed { pt:count.to_f32()*size*1.48 },justify:.Center }) { mut v =>
+        for i in 0..rows.len() {
+            v.text_box("line-$i",rows[i],.Fixed { pt:width },.Fixed { pt:size*1.48 },st)
+        }
+    }
+}
+
+pub fn room_name(mut v:ui.View<Msg>,name:str,u:f32) {
+    let title=fit(mut v,name,94.0*u,ui.Font.sized(7.5*u,16))
+    caption(mut v,"room-name",title,0x553832,8.6*u,96.0*u,11.0*u)
+}
+
+pub fn desk_task(mut v:ui.View<Msg>,summary:str,u:f32) {
+    let font=ui.Font.aligned(5.25*u,17,.Center)
+    let rows=lines(mut v,summary,54.0*u,font,2)
+    let style=v.style(ui.Style { color:.Some(color(0x513744)),font })
+    v.col("summary",ui.Box { w:.Fixed { pt:58.0*u },h:.Fixed { pt:14.0*u },justify:.Center }) { mut v =>
+        for i in 0..rows.len() {
+            v.text_box("part-$i",rows[i],.Fixed { pt:58.0*u },.Fixed { pt:6.7*u },style)
+        }
+    }
+}
+
+priv fn note(mut v:ui.View<Msg>,s:Board,a:Agent,id:u64,u:f32) {
+    let frame=ui.Box { w:.Fixed { pt:222.0*u },h:.Fixed { pt:155.0*u } }
+    v.stack("note",frame) { mut v =>
+        v.canvas("paper",ui.Size { w:222.0*u,h:155.0*u }) { mut c,_ =>
+            let p=Stamp { x:0.0,y:0.0,u }
+            p.soft(mut c,1.0,2.0,220.0,153.0,COCOA)
+            p.soft(mut c,0.0,0.0,222.0,153.0,COCOA)
+            p.soft(mut c,1.5,1.5,219.0,150.0,0xd78d53)
+            p.soft(mut c,2.0,2.0,218.0,146.0,0xffcb82)
+            p.soft(mut c,4.0,4.0,214.0,142.0,0xfff0ca)
+            p.put(mut c,17.0,43.0,188.0,1.0,0xecc78d)
+            friend(mut c,Stamp { x:13.0*u,y:9.0*u,u },id,running(a.status),s.phase)
+        }
+        v.col("body",ui.Box { align:.Center,..frame }) { mut v =>
+            v.spacer("air",.Hug,.Fixed { pt:7.0*u })
+            v.row("top",ui.Box { w:.Fixed { pt:206.0*u },h:.Fixed { pt:35.0*u },justify:.End }) { mut v =>
+                v.col("who",ui.Box { w:.Fixed { pt:136.0*u },align:.Center,justify:.Center,h:.Fill }) { mut v =>
+                    caption(mut v,"name",first_name(id),COCOA,14.0*u,132.0*u,17.0*u)
+                    paragraph(mut v,"state",activity(a,s.indonesian),134.0*u,7.2*u,1,0x366954)
+                }
+                v.spacer("room",.Fixed { pt:10.0*u },.Hug)
+                chip(mut v,.Close,"close",tr(s.indonesian,"Close","Tutup"),20.0,u,.Dismiss)
+            }
+            v.spacer("pad",.Hug,.Fixed { pt:5.0*u })
+            paragraph(mut v,"task",a.title,198.0*u,8.0*u,2,COCOA)
+            let steps=std.text.replace(a.progress,"/",tr(s.indonesian," of "," dari "))
+            let progress=if a.progress=="0/0" || a.progress=="" { "" } else { tr(s.indonesian,"$steps steps","$steps langkah") }
+            let detail=if s.notice!="" { s.notice.clone() } else if a.step!="" && progress!="" { "${a.step}    $progress" } else if a.step!="" { a.step.clone() } else { progress }
+            if detail!="" { paragraph(mut v,"detail",detail,196.0*u,6.6*u,2,0x785046) }
+            else { v.spacer("air-gap",.Hug,.Fixed { pt:7.0*u }) }
+            v.row("info",ui.Box { h:.Fixed { pt:26.0*u },align:.Center,justify:.Center }) { mut v =>
+                let project=if a.project=="" || a.project=="No project" { tr(s.indonesian,"No project","Tanpa proyek") } else { a.project.clone() }
+                fact(mut v,"project",0,project,74.0,u)
+                fact(mut v,"device",1,a.machine,42.0,u)
+                fact(mut v,"model",2,if a.model=="" { a.provider.clone() } else { a.model.clone() },80.0,u)
+            }
+            v.spacer("tail",.Hug,.Fixed { pt:3.0*u })
+            let opening=s.opening==s.selected
+            let dots=match s.phase%3 { 0=>".",1=>"..",_=>"..." }
+            let label=if opening { tr(s.indonesian,"Opening$dots","Membuka$dots") } else { tr(s.indonesian,"Open T3 Code","Buka T3 Code") }
+            chip(mut v,if opening { .Other } else { .Open },"open",label,78.0,u,.Open)
+        }
+    }
+}
+
+pub fn journal(mut v:ui.View<Msg>,s:Board,screen:ui.Box,u:f32) {
+    for n in 0..s.seats.len() {
+        let i=s.seats[n]
+        if i==EMPTY || key_of(s.agents[i])!=s.selected { continue }
+        v.col("shade",ui.Box { align:.Center,justify:.Center,style:v.style(ui.Style { bg:.Some(ui.Color.from_rgb(0x261730,0.48)) }),..screen }) { mut v =>
+            v.on_click(.Dismiss)
+            note(mut v,s,s.agents[i],s.ids[n],u)
+        }
+        return
+    }
+}
+
+test "long text and unbroken names fit the detail card at several sizes" {
+    let v=ui.View.new<Msg>(512,720.0,540.0)
+    for scale in 1..5 {
+        let u=scale.to_f32()
+        let width=188.0*u
+        let font=ui.Font.sized(8.0*u,17)
+        let samples:Vec<str>=["Nama pendek","Cek teks beraksen café dan 猫 lalu ulangi pemeriksaan terhadap berkas dengan judul yang panjang sekali","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","Ringkasan\nlangkah berikutnya"]
+        for sample in samples {
+            let rows=lines(mut v,sample,width,font,2)
+            assert rows.len()>0 && rows.len()<=2
+            for line in rows {
+                assert !std.text.contains(line,"\n")
+                assert v.measure_text(line,font)<=width
+            }
+        }
+    }
+}
+
+test "all badge variants stay inside the drawing budget" {
+    for kind in [Badge.Full,Badge.Open,Badge.Close,Badge.Selected,Badge.Other] {
+        let c=ui.canvas.Ctx.new(ui.Rect.new(0.0,0.0,300.0,80.0),0)
+        badge_art(mut c,3.0,58.0,kind,false)
+        assert c.dropped()==0
+    }
+}

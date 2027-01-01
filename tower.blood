@@ -1,0 +1,127 @@
+namespace office
+
+// The bottom storey is the first page of live work. Higher storeys hold
+// remaining live work followed by the quiet desks.
+pub fn occupants(s:Board,level:u64) -> u64 {
+    let (start,end)=floor_span(s,level)
+    let count:u64=0
+    for i in start..end { count+=s.rooms[i].desks.len() }
+    count
+}
+
+priv fn roof(mut c:ui.canvas.Ctx,u:f32) {
+    let p=Stamp { x:0.0,y:0.0,u }
+    p.soft(mut c,58.0,1.0,10.0,17.0,0x523443)
+    p.put(mut c,60.0,2.0,6.0,12.0,0xffb874)
+    p.put(mut c,58.0,4.0,10.0,2.0,0x854854)
+    for k in 0..6 {
+        let i=k.to_f32()
+        let x=15.0-2.0*i
+        let y=5.0+3.0*i
+        let w=52.0+i*4.0
+        p.put(mut c,x,y,w,6.0,0x533340)
+        p.put(mut c,x+2.0,y+1.0,w-4.0,3.0,0xbc5362)
+        p.put(mut c,x+2.0,y+1.0,w-9.0,2.0,0xef7b69)
+        p.put(mut c,x+3.0,y+1.0,6.0,1.0,0xffb981)
+    }
+    p.put(mut c,6.0,24.0,70.0,3.0,0x633947)
+    p.soft(mut c,12.0,11.0,54.0,14.0,0x533340)
+    p.soft(mut c,13.0,12.0,52.0,12.0,0xffde98)
+    p.put(mut c,15.0,12.0,48.0,1.0,0xfff3b0)
+}
+
+priv fn facade(mut c:ui.canvas.Ctx,u:f32,h:f32,here:bool,lit:bool,active:bool,count:u64) {
+    let p=Stamp { x:0.0,y:0.0,u }
+    let ink=0x533340u32
+    p.put(mut c,8.0,0.0,66.0,h,ink)
+    p.put(mut c,9.0,0.0,57.0,h-2.0,if here || lit { 0xffcb76 } else { 0xdc9367 })
+    p.put(mut c,66.0,0.0,6.0,h-2.0,0x985665)
+    p.put(mut c,10.0,0.0,55.0,1.0,0xffedb5)
+    if h>=28.0 {
+        for k in 0..4 {
+            let x=13.0+k.to_f32()*13.0
+            let y=3.0
+            let height=h-20.0
+            let on=k*6<count
+            p.soft(mut c,x,y,10.0,height,ink)
+            p.put(mut c,x+1.0,y+1.0,8.0,height-2.0,if active && on { 0xfff29f } else if on { 0x9bdeda } else { 0x776380 })
+            p.put(mut c,x+1.0,y+1.0,8.0,1.0,0xffefcf)
+            p.put(mut c,x+4.0,y+1.0,1.0,height-1.0,0x864755)
+            p.put(mut c,x-1.0,y+height,12.0,1.0,0xac5b47)
+            if on && height>10.0 {
+                p.soft(mut c,x+2.0,y+height-5.0,6.0,4.0,0x495567)
+                p.put(mut c,x+3.0,y+height-4.0,4.0,2.0,0x80e4b7)
+            }
+        }
+    }
+    let y=if h>=28.0 { h-15.0 } else { (h-13.0)*0.5 }
+    p.soft(mut c,11.0,y,53.0,12.0,ink)
+    p.soft(mut c,12.0,y+1.0,51.0,10.0,if here { 0x91edbb } else if lit { 0xffed97 } else { 0xffe6b9 })
+    if here {
+        for i in 0..6 {
+            let t=i.to_f32()
+            p.put(mut c,76.0+t,y+5.0-t,1.0,2.0+2.0*t,ink)
+        }
+        for i in 0..4 {
+            let t=i.to_f32()
+            p.put(mut c,78.0+t,y+5.0-t,1.0,2.0+2.0*t,0xffea80)
+        }
+    }
+}
+
+priv fn storey(mut v:ui.View<Msg>,s:Board,level:u64,h:f32,u:f32) {
+    let people=occupants(s,level)
+    let active=level*4<s.live_rooms
+    let here=s.floor==level
+    let id=s.indonesian
+    let label=if people==0 { tr(id,"Empty","Kosong") } else if active { tr(id,"$people active","$people aktif") } else { tr(id,"$people resting","$people rehat") }
+    let box=ui.Box { w:.Fixed { pt:84.0*u },h:.Fixed { pt:h*u } }
+    v.stack("floor-$level",box) { mut v =>
+        let lit=v.hover_within(v.scope_id())
+        v.canvas("front",ui.Size { w:84.0*u,h:h*u }) { mut c,_ =>
+            facade(mut c,u,h,here,lit,active,people)
+        }
+        let top=if h>=28.0 { h-15.0 } else { (h-13.0)*0.5 }
+        v.col("plaque",box) { mut v =>
+            v.spacer("windows",.Hug,.Fixed { pt:top*u })
+            v.row("words",ui.Box { h:.Fixed { pt:12.0*u },align:.Center }) { mut v =>
+                v.spacer("left",.Fixed { pt:12.0*u },.Hug)
+                caption(mut v,"number","${level+1}",0x643a44,9.5*u,11.0*u,11.0*u)
+                caption(mut v,"count",label,0x533340,7.8*u,38.0*u,11.0*u)
+            }
+        }
+        hit(mut v,tr(id,"Floor ${level+1}, $label","Lantai ${level+1}, $label"),box,u,.Go { level })
+    }
+}
+
+pub fn tower(mut v:ui.View<Msg>,s:Board,u:f32) {
+    let floors=floor_count(s)
+    let pitch=198.0/floors.to_f32()
+    let h=if pitch>43.0 { 43.0 } else if pitch<16.0 { 16.0 } else { pitch }
+    let unit=if pitch<16.0 { u*pitch/16.0 } else { u }
+    v.col("building",ui.Box { w:.Fixed { pt:88.0*u },h:.Fixed { pt:MAP_H*u },align:.Center,justify:.Center }) { mut v =>
+        v.stack("roof",ui.Box { w:.Fixed { pt:84.0*unit },h:.Fixed { pt:27.0*unit } }) { mut v =>
+            v.canvas("tiles",ui.Size { w:84.0*unit,h:27.0*unit }) { mut c,_ => roof(mut c,unit) }
+            v.col("sign",ui.Box {}) { mut v =>
+                v.spacer("air",.Hug,.Fixed { pt:12.0*unit })
+                v.row("title",ui.Box {}) { mut v =>
+                    v.spacer("edge",.Fixed { pt:14.0*unit },.Hug)
+                    caption(mut v,"name","Nakafa Office",0x593440,8.6*unit,50.0*unit,12.0*unit)
+                }
+            }
+        }
+        for i in 0..floors { storey(mut v,s,floors-i-1,h,unit) }
+        v.canvas("steps",ui.Size { w:84.0*unit,h:9.0*unit }) { mut c,_ =>
+            let p=Stamp { x:0.0,y:0.0,u:unit }
+            p.soft(mut c,4.0,0.0,74.0,6.0,0x406d52)
+            p.put(mut c,6.0,0.0,70.0,3.0,0x6a424d)
+            p.put(mut c,25.0,0.0,26.0,4.0,0xffd18a)
+            p.put(mut c,21.0,3.0,34.0,3.0,0xc17f57)
+            p.put(mut c,21.0,3.0,34.0,1.0,0xffe6ae)
+        }
+        if s.offline { caption(mut v,"offline",tr(s.indonesian,"T3 offline","T3 terputus"),0x4f303b,8.0*u,70.0*u,12.0*u) }
+        v.spacer("space",.Hug,.Fixed { pt:8.0*u })
+        preferences(mut v,u,s.indonesian)
+        if s.save_failed { caption(mut v,"save",tr(s.indonesian,"Save failed","Gagal menyimpan"),0x4f303b,7.0*u,80.0*u,11.0*u) }
+    }
+}

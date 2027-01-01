@@ -4,7 +4,7 @@ namespace office
 pub struct Snapshot { time: i64, agents: Vec<Agent> }
 
 pub enum Msg {
-    Tick, Turn, Pick { key: str }, Step { x: f32, y: f32 }, Visit, Dismiss, Open, Full, Quit
+    Tick, Language { id:bool }, Go { level:u64 }, Pick { key: str }, Dismiss, Open, Launch { key:str }, Release { key:str }, Full, Quit
 }
 
 priv fn peer_file() -> str needs { std.sys.Env } { std.path.join(home(), ".office-peer.json") }
@@ -25,7 +25,7 @@ priv fn refresh(mut s: Board) needs { Reader, std.sys.Env, std.sys.Fs, std.sys.C
 }
 
 priv fn safe_link(value: str) -> bool {
-    if value.len() == 0 || value.len() > 1024 { return false }
+    if value == "." || value == ".." || value.len() == 0 || value.len() > 1024 { return false }
     let b: [u8] = value
     for ch in b {
         if !((ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 45 || ch == 95 || ch == 58 || ch == 37 || ch == 46) { return false }
@@ -33,64 +33,107 @@ priv fn safe_link(value: str) -> bool {
     true
 }
 
-priv fn open_agent(a: Agent) -> bool needs { std.sys.Process } {
-    if !safe_link(a.env) || !safe_link(a.id) { return false }
-    let mac = std.os.macos()
-    let cmd = std.sys.command(if mac { "/usr/bin/open" } else { "C:\\Windows\\explorer.exe" })
-    let segment = std.text.replace(std.text.replace(a.id, "%", "%25"), ":", "%3A")
-    std.sys.arg(mut cmd, "https://app.t3.codes/threads/${a.env}/$segment")
+priv fn thread_link(env: str, id: str) -> Option<str> {
+    if env.len() != 36 || !safe_link(env) || !safe_link(id) { return .None }
+    let bytes: [u8] = env
+    for ch in bytes {
+        if !((ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 70) || (ch >= 97 && ch <= 102) || ch == 45) { return .None }
+    }
+    let segment = std.text.replace(std.text.replace(id, "%", "%25"), ":", "%3A")
+    .Some("t3code://threads/${env}/$segment")
+}
+
+extern service DesktopShell {
+    fn unset(name:std.ffi.CStr,value:u64) -> i32 = "SetEnvironmentVariableA"
+    fn open(owner:u64,verb:std.ffi.CStr,uri:std.ffi.CStr,args:u64,cwd:u64,show:i32) -> i64 = "ShellExecuteA"
+}
+
+priv fn open_agent(a: Agent) -> bool needs { std.sys.Process, DesktopShell } {
+    let .Some(link) = thread_link(a.env,a.id) else { return false }
+    if std.os.windows() {
+        // thread_link produces only ASCII, including the escaped path segment.
+        provide { std.mem.Arena } {
+            let .Ok(uri) = try std.ffi.CStr.from_str(link) else { return false }
+            // The T3 terminal can start Office in Electron's Node environment.
+            // Remove that inherited flag from this process only before dispatch.
+            let _=DesktopShell.unset(c"ELECTRON_RUN_AS_NODE",0)
+            return DesktopShell.open(0,c"open",uri,0,0,1)>32
+        }
+    }
+    let cmd=std.sys.command("/usr/bin/open")
+    std.sys.arg(mut cmd,link)
     cmd.timeout_ns = 4000000000
     let result: Option<std.sys.Output> = try std.sys.Process.run(cmd)
     if result is .None { return false }
     true
 }
 
-priv fn update(mut s: Board, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Reader, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+priv fn update(mut s: Board, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Reader, DesktopShell, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
     match move msg {
         .Tick => {
             s.phase = (s.phase + 1) % 16
-            if s.phase == 0 { refresh(mut s) }
+            if s.phase == 0 && s.opening=="" { refresh(mut s) }
         }
-        .Turn => {
-            s.floor = (s.floor + 1) % floor_count(s)
-            s.selected = ""
+        .Language { id } => {
+            s.indonesian=id
+            s.save_failed=!save_language(id)
             arrange(mut s)
         }
-        .Pick { key } => { s.selected = move key; s.notice = "" }
-        .Step { x, y } => {
+        .Go { level } => {
+            if level>=floor_count(s) { return }
+            s.floor = level
             s.selected = ""
-            let nx = s.player_x + x
-            let ny = s.player_y + y
-            if nx > 2.0 && nx < 366.0 { s.player_x = nx }
-            if ny > 2.0 && ny < 242.0 { s.player_y = ny }
+            seat_floor(mut s)
         }
-        .Visit => {
-            let n = nearest(s)
-            if n != EMPTY { s.selected = key_of(s.agents[s.seats[n]]); s.notice = "" }
-        }
+        .Pick { key } => { s.selected = move key; s.notice = "" }
         .Dismiss => s.selected = ""
         .Full => cmds.fullscreen()
         .Open => {
-            for a in s.agents {
-                if key_of(a) == s.selected {
-                    s.notice = if open_agent(a) { "Dibuka di T3" } else { "T3 tidak dapat dibuka" }
-                    return
-                }
-            }
+            if s.opening!="" || s.selected=="" { return }
+            s.opening=s.selected.clone()
+            s.notice=""
+            // Paint the busy state before asking the OS to open another app.
+            cmds.after(std.time.millis(30),.Launch { key:s.opening.clone() })
         }
+        .Launch { key } => {
+            if s.selected!=key || s.opening!=key { s.opening=""; return }
+            for a in s.agents {
+                if key_of(a)!=key { continue }
+                if open_agent(a) {
+                    cmds.after(std.time.millis(1100),.Release { key:move key })
+                } else {
+                    s.opening=""
+                    s.notice=tr(s.indonesian,"Cannot open T3 Code","T3 tidak dapat dibuka")
+                }
+                return
+            }
+            s.opening=""
+        }
+        .Release { key } => { if s.opening==key { s.opening="" } }
         .Quit => cmds.quit()
     }
 }
 
 priv fn windows(_s: Board, mut sh: ui.app.Shell<u64, Msg>) {
-    sh.window(1, "Office", 1200.0, 820.0)
+    sh.window_with(1, "Nakafa Office", ui.app.WindowSpec {
+        kind: .Standard { initial_size: ui.Size { w:1200.0,h:840.0 }, min: .Some(ui.Size { w:720.0,h:540.0 }) },
+        capacity: 768
+    })
     sh.on_close(.Quit)
     sh.every("sync", std.time.millis(220), .Tick)
 }
 
+priv fn update_cursor(mut runner:ui.app.Runner<u64,Msg>) needs { ui.WindowHost } {
+    let .Some(index)=runner.find_slot(1) else { return }
+    let .Some(slot)=runner.take_slot(index) else { return }
+    defer runner.restore_slot(index,move slot)
+    let hover=slot.session.scene.hovered()
+    let _=slot.sh.set_cursor(if hover.is_none() { .Default } else { .Pointer })
+}
+
 pub fn main() -> u8 {
     provide { std.sys.Host } {
-        provide { Reader, ui.WindowHost, std.os.Libc } {
+        provide { Reader, DesktopShell, ui.WindowHost, std.os.Libc } {
             let args = std.os.args()
             let s = Board {}
             if args.len() == 3 && (args[0] == "--sync" || args[0] == "--watch") {
@@ -111,16 +154,24 @@ pub fn main() -> u8 {
                 let .Ok(_) = try std.sys.Stdio.write_out(std.json.encode(Snapshot { time: std.time.wall_ns(), agents: move rows })) else { return 3 }
                 return 0
             }
+            s.indonesian=load_language()
             refresh(mut s)
             if args.len() > 0 && args[0] == "--check" {
                 if s.offline { return 2 }
                 let .Ok(_) = try std.sys.Stdio.write_out("${s.agents.len()} threads\n") else { return 3 }
                 return 0
             }
-            if s.offline { s.notice = "T3 tidak tersedia" }
             let r = ui.app.Runner.open<u64, Msg>()
             defer r.close()
-            while r.next(mut s, windows, draw, { mut state, move msg, mut cmds => update(mut state, move msg, mut cmds) }) {}
+            let installed = if std.os.macos() {
+                std.path.join(home(),"Applications/Nakafa Office.app/Contents/Resources/assets")
+            } else {
+                std.path.join(std.sys.Env.var("LOCALAPPDATA") ?? home(),"Programs/Nakafa Office/assets")
+            }
+            let assets = std.sys.Env.var("OFFICE_ASSETS") ?? installed
+            r.font(16,std.path.join(assets,"jersey10/Jersey10-Regular.ttf"))
+            r.font(17,std.path.join(assets,"itim/Itim-Regular.ttf"))
+            while r.next(mut s, windows, draw, { mut state, move msg, mut cmds => update(mut state, move msg, mut cmds) }) { update_cursor(mut r) }
             if r.open_error_count() > 0 { return 2 }
             0
         }
@@ -131,4 +182,13 @@ test "links only accept thread identifiers" {
     assert safe_link("mcp:launch:0b2")
     assert !safe_link("x /evil")
     assert !safe_link("https://example.org")
+}
+
+test "desktop links preserve the environment and encode each thread ID once" {
+    let env = "01234567-89ab-cdef-0123-456789abcdef"
+    assert thread_link(env,"mcp:abc%3A123") == .Some("t3code://threads/${env}/mcp%3Aabc%253A123")
+    assert thread_link(env,"task?prompt=hello") is .None
+    assert thread_link(env,"..") is .None
+    assert thread_link(env,"a/b") is .None
+    assert thread_link("missing","task") is .None
 }

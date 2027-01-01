@@ -28,41 +28,42 @@ priv fn skylight(mut c:ui.canvas.Ctx,p:Stamp,x:f32,index:u64) {
 }
 
 priv fn wall_art(mut c:ui.canvas.Ctx,p:Stamp,index:u64) {
-    skylight(mut c,p,14.0,index)
+    skylight(mut c,p,3.0,index)
+    let right=Stamp { x:p.x+15.0*p.u,y:p.y,u:p.u }
     if index==2 {
-        p.put(mut c,121.0,3.0,31.0,15.0,WOOD)
+        right.put(mut c,121.0,3.0,31.0,15.0,WOOD)
         for i in 0..18 {
             let xx=123.0+(i%9).to_f32()*3.0
             let yy=4.0+(i/9).to_f32()*7.0
             let cover=match i%5 { 0=>0xd05d54u32,1=>0x62918bu32,2=>0xffb955u32,3=>0x9278c4u32,_=>0xb4c962u32 }
-            p.put(mut c,xx,yy,2.0,5.0,cover)
-            p.put(mut c,xx,yy+1.0,2.0,1.0,0xffdd97)
+            right.put(mut c,xx,yy,2.0,5.0,cover)
+            right.put(mut c,xx,yy+1.0,2.0,1.0,0xffdd97)
         }
     } else if index==1 {
-        p.put(mut c,120.0,4.0,29.0,12.0,WOOD)
-        p.put(mut c,121.0,5.0,27.0,9.0,0x2a545a)
+        right.put(mut c,120.0,4.0,29.0,12.0,WOOD)
+        right.put(mut c,121.0,5.0,27.0,9.0,0x2a545a)
         for j in 0..6 {
             let h=(j*7%5+1).to_f32()
-            p.put(mut c,123.0+j.to_f32()*2.0,13.0-h,1.0,h,0x73f9bc)
+            right.put(mut c,123.0+j.to_f32()*2.0,13.0-h,1.0,h,0x73f9bc)
         }
-        p.put(mut c,137.0,7.0,9.0,1.0,0xf4c66b)
-        p.put(mut c,137.0,9.0,5.0,1.0,0x8eddea)
-        p.put(mut c,137.0,11.0,7.0,1.0,0x85e89a)
-        p.put(mut c,118.0,16.0,34.0,2.0,0xbd7449)
+        right.put(mut c,137.0,7.0,9.0,1.0,0xf4c66b)
+        right.put(mut c,137.0,9.0,5.0,1.0,0x8eddea)
+        right.put(mut c,137.0,11.0,7.0,1.0,0x85e89a)
+        right.put(mut c,118.0,16.0,34.0,2.0,0xbd7449)
     } else if index==0 {
-        p.put(mut c,119.0,4.0,32.0,13.0,WOOD)
+        right.put(mut c,119.0,4.0,32.0,13.0,WOOD)
         for i in 0..3 {
             let xx=121.0+i.to_f32()*10.0
-            p.put(mut c,xx,6.0,8.0,9.0,if i==0 { 0xd98088 } else if i==1 { 0x729bd1 } else { 0x8278ad })
-            p.put(mut c,xx+2.0,7.0,3.0,3.0,0xffe4a0)
-            p.put(mut c,xx+1.0,12.0,6.0,2.0,0x514567)
-            p.put(mut c,xx+4.0,10.0,2.0,3.0,0x514567)
+            right.put(mut c,xx,6.0,8.0,9.0,if i==0 { 0xd98088 } else if i==1 { 0x729bd1 } else { 0x8278ad })
+            right.put(mut c,xx+2.0,7.0,3.0,3.0,0xffe4a0)
+            right.put(mut c,xx+1.0,12.0,6.0,2.0,0x514567)
+            right.put(mut c,xx+4.0,10.0,2.0,3.0,0x514567)
         }
     } else {
-        skylight(mut c,p,126.0,index)
+        skylight(mut c,right,126.0,index)
         for j in 0..5 {
-            p.put(mut c,136.0+j.to_f32()*3.0,13.0,2.0,4.0,0x52924e)
-            p.put(mut c,135.0+j.to_f32()*3.0,12.0,3.0,2.0,0xf46c76)
+            right.put(mut c,136.0+j.to_f32()*3.0,13.0,2.0,4.0,0x52924e)
+            right.put(mut c,135.0+j.to_f32()*3.0,12.0,3.0,2.0,0xf46c76)
         }
     }
 }
@@ -75,41 +76,42 @@ pub fn room(mut c:ui.canvas.Ctx,index:u64,u:f32) {
         2 => (0xeeb275u32,0xcf855au32,0xcc774du32,0x924c44u32)
         _ => (0xffd1a2u32,0xecac88u32,0xe68c8fu32,0xb15869u32)
     }
-    p.soft(mut c,0.0,0.0,164.0,110.0,WOOD)
-    p.put(mut c,2.0,2.0,160.0,106.0,floor)
-    for j in 0..11 {
+    p.soft(mut c,0.0,0.0,ROOM_W,ROOM_H,WOOD)
+    p.put(mut c,2.0,2.0,192.0,144.0,floor)
+    for j in 0..15 {
         let y=22.0+j.to_f32()*8.0
-        p.put(mut c,2.0,y,160.0,1.0,grain)
-        for k in 0..5 {
-            let x=4.0+k.to_f32()*32.0+(j%2).to_f32()*14.0
+        p.put(mut c,2.0,y,192.0,1.0,grain)
+        for k in 0..4 {
+            let x=4.0+k.to_f32()*47.0+(j%2).to_f32()*14.0
             p.put(mut c,x,y+1.0,1.0,7.0,grain)
-            p.put(mut c,x+4.0,y+3.0,5.0,1.0,if (j+k)%2==0 { grain } else { 0xffd69f })
+            if (j+k)%3==0 { p.put(mut c,x+4.0,y+3.0,5.0,1.0,0xffd69f) }
         }
     }
-    p.put(mut c,2.0,2.0,160.0,17.0,wall)
-    p.put(mut c,2.0,18.0,160.0,4.0,edge)
-    p.put(mut c,2.0,19.0,160.0,1.0,WOOD)
-    p.put(mut c,2.0,1.0,160.0,2.0,edge)
-    p.put(mut c,2.0,2.0,160.0,1.0,0xffcd86)
+    p.put(mut c,2.0,2.0,192.0,17.0,wall)
+    p.put(mut c,2.0,18.0,192.0,4.0,edge)
+    p.put(mut c,2.0,19.0,192.0,1.0,WOOD)
+    p.put(mut c,2.0,1.0,192.0,2.0,edge)
+    p.put(mut c,2.0,2.0,192.0,1.0,0xffcd86)
     for side in 0..2 {
-        let x=1.0+side.to_f32()*158.0
-        p.put(mut c,x,1.0,4.0,108.0,WOOD)
-        p.put(mut c,x+1.0,2.0,2.0,105.0,0xb7704b)
-        p.put(mut c,x+1.0,2.0,1.0,104.0,0xecaa63)
+        let x=1.0+side.to_f32()*190.0
+        p.put(mut c,x,1.0,4.0,146.0,WOOD)
+        p.put(mut c,x+1.0,2.0,2.0,143.0,0xb7704b)
+        p.put(mut c,x+1.0,2.0,1.0,142.0,0xecaa63)
         p.put(mut c,x,18.0,4.0,3.0,WOOD)
     }
-    p.put(mut c,1.0,107.0,162.0,2.0,WOOD)
-    p.put(mut c,3.0,106.0,158.0,1.0,0xb56343)
-    let door=if index%2==0 { 159.0 } else { 0.0 }
-    p.put(mut c,door,48.0,5.0,16.0,0xe9bb76)
-    p.put(mut c,door,47.0,5.0,2.0,WOOD)
-    p.put(mut c,door,64.0,5.0,2.0,WOOD)
-    wall_art(mut c,p,index)
-    pot(mut c,p,37.0,7.0)
-    pot(mut c,p,151.0,7.0)
-    p.put(mut c,48.0,4.0,68.0,14.0,WOOD)
-    p.put(mut c,49.0,5.0,66.0,11.0,0xffdc95)
-    p.put(mut c,50.0,5.0,64.0,1.0,0xffedb5)
+    p.put(mut c,1.0,145.0,194.0,2.0,WOOD)
+    p.put(mut c,3.0,144.0,190.0,1.0,0xb56343)
+    let door=if index%2==0 { 191.0 } else { 0.0 }
+    p.put(mut c,door,74.0,5.0,16.0,0xe9bb76)
+    p.put(mut c,door,73.0,5.0,2.0,WOOD)
+    p.put(mut c,door,90.0,5.0,2.0,WOOD)
+    let wall_stamp=Stamp { x:16.0*u,y:0.0,u }
+    wall_art(mut c,wall_stamp,index)
+    pot(mut c,p,7.0,7.0)
+    pot(mut c,p,181.0,7.0)
+    p.put(mut c,47.0,4.0,102.0,14.0,WOOD)
+    p.put(mut c,48.0,5.0,100.0,11.0,0xffdc95)
+    p.put(mut c,49.0,5.0,98.0,1.0,0xffedb5)
 }
 
 pub fn decorate(mut c:ui.canvas.Ctx,p:Stamp,index:u64,slot:u64) {
