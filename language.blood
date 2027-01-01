@@ -13,7 +13,7 @@ pub fn load_language() -> bool needs { std.sys.Env,std.sys.Fs } {
     std.text.trim(std.sys.Fs.read_text(language_path()) ?? "")=="id"
 }
 
-pub fn save_language(id:bool) -> bool needs { std.sys.Env,std.sys.Fs,std.os.Libc } {
+pub fn save_language(id:bool) -> bool needs { std.sys.Env,std.os.Libc } {
     let .Ok(_) = try std.os.replace_file(language_path(),if id { "id" } else { "en" },.RenameOnly) else { return false }
     true
 }
@@ -54,4 +54,27 @@ test "the default is English and switching languages preserves the live desk" {
     assert s.rooms[0].name=="Umum" && s.agents[0].title=="Judul T3"
     assert activity(s.agents[0],s.indonesian)=="Mengedit berkas"
     for i in 0..24 { assert before[i]==s.ids[i] }
+}
+
+pub fn badge_status(status:str,id:bool) -> (str,u32,u32) {
+    match status {
+        "running" => (tr(id,"Working","Bekerja"),0x246552,0xa0f3ae)
+        "queued" => (tr(id,"Queued","Antre"),0x825119,0xffdb66)
+        "starting" | "preparing" => (tr(id,"Starting","Bersiap"),0x72511f,0xffdf8d)
+        "waiting" => (tr(id,"Waiting","Menunggu"),0x794769,0xffb3de)
+        "completed" => (tr(id,"Done","Selesai"),0x385c8b,0xbce7ff)
+        "failed" => (tr(id,"Failed","Gagal"),0x933d4b,0xffa690)
+        "interrupted" | "cancelled" => (tr(id,"Stopped","Terhenti"),0x83484d,0xffc0ad)
+        "idle" => (tr(id,"Idle","Rehat"),0x61556c,0xe3c9f7)
+        _ => (tr(id,"Unknown","Lainnya"),0x61556c,0xe3c9f7)
+    }
+}
+
+test "queue, wait and work have distinct labels in both languages" {
+    for id in [false,true] {
+        let (q,_,_)=badge_status("queued",id)
+        let (w,_,_)=badge_status("waiting",id)
+        let (r,_,_)=badge_status("running",id)
+        assert q!=r && r!=w && q!=w
+    }
 }

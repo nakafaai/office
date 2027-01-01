@@ -4,7 +4,7 @@ namespace office
 pub struct Snapshot { time: i64, agents: Vec<Agent> }
 
 pub enum Msg {
-    Tick, Language { id:bool }, Go { level:u64 }, Pick { key: str }, Dismiss, Open, Full, Quit
+    Tick, Language { id:bool }, Go { level:u64 }, Pick { key: str }, Dismiss, Open, Launch { key:str }, Release { key:str }, Full, Quit
 }
 
 priv fn peer_file() -> str needs { std.sys.Env } { std.path.join(home(), ".office-peer.json") }
@@ -44,6 +44,7 @@ priv fn thread_link(env: str, id: str) -> Option<str> {
 }
 
 extern service DesktopShell {
+    fn unset(name:std.ffi.CStr,value:u64) -> i32 = "SetEnvironmentVariableA"
     fn open(owner:u64,verb:std.ffi.CStr,uri:std.ffi.CStr,args:u64,cwd:u64,show:i32) -> i64 = "ShellExecuteA"
 }
 
@@ -53,6 +54,9 @@ priv fn open_agent(a: Agent) -> bool needs { std.sys.Process, DesktopShell } {
         // thread_link produces only ASCII, including the escaped path segment.
         provide { std.mem.Arena } {
             let .Ok(uri) = try std.ffi.CStr.from_str(link) else { return false }
+            // The T3 terminal can start Office in Electron's Node environment.
+            // Remove that inherited flag from this process only before dispatch.
+            let _=DesktopShell.unset(c"ELECTRON_RUN_AS_NODE",0)
             return DesktopShell.open(0,c"open",uri,0,0,1)>32
         }
     }
@@ -68,7 +72,7 @@ priv fn update(mut s: Board, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Read
     match move msg {
         .Tick => {
             s.phase = (s.phase + 1) % 16
-            if s.phase == 0 { refresh(mut s) }
+            if s.phase == 0 && s.opening=="" { refresh(mut s) }
         }
         .Language { id } => {
             s.indonesian=id
@@ -79,19 +83,33 @@ priv fn update(mut s: Board, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Read
             if level>=floor_count(s) { return }
             s.floor = level
             s.selected = ""
-            arrange(mut s)
+            seat_floor(mut s)
         }
         .Pick { key } => { s.selected = move key; s.notice = "" }
         .Dismiss => s.selected = ""
         .Full => cmds.fullscreen()
         .Open => {
-            for a in s.agents {
-                if key_of(a) == s.selected {
-                    s.notice = if open_agent(a) { "" } else { tr(s.indonesian,"Cannot open T3 Code","T3 tidak dapat dibuka") }
-                    return
-                }
-            }
+            if s.opening!="" || s.selected=="" { return }
+            s.opening=s.selected.clone()
+            s.notice=""
+            // Paint the busy state before asking the OS to open another app.
+            cmds.after(std.time.millis(30),.Launch { key:s.opening.clone() })
         }
+        .Launch { key } => {
+            if s.selected!=key || s.opening!=key { s.opening=""; return }
+            for a in s.agents {
+                if key_of(a)!=key { continue }
+                if open_agent(a) {
+                    cmds.after(std.time.millis(1100),.Release { key:move key })
+                } else {
+                    s.opening=""
+                    s.notice=tr(s.indonesian,"Cannot open T3 Code","T3 tidak dapat dibuka")
+                }
+                return
+            }
+            s.opening=""
+        }
+        .Release { key } => { if s.opening==key { s.opening="" } }
         .Quit => cmds.quit()
     }
 }

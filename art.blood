@@ -103,10 +103,31 @@ pub fn paint_seat(mut c: ui.canvas.Ctx, index: u64, slot:u64, s: Board, u: f32) 
         p.soft(mut c,-2.0,1.0,38.0,30.0,0xffefb4)
     }
     p.soft(mut c,-12.0,41.0,58.0,14.0,0xffedc2)
-    friend(mut c,p,s.ids[n],running(a.status),s.phase)
-    let signal = if running(a.status) { 0x75eb88u32 } else if a.status == "completed" { 0x93d1ffu32 } else { 0xff9868u32 }
-    p.soft(mut c,29.0,2.0,5.0,5.0,0x473745)
-    p.soft(mut c,30.0,3.0,3.0,3.0,signal)
+    friend(mut c,p,s.ids[n],a.status=="running",s.phase)
+    let (_,_,signal)=badge_status(a.status,false)
+    p.soft(mut c,30.0,1.0,10.0,10.0,0x483143)
+    if a.status=="running" {
+        for j in 0..3 {
+            let t=j.to_f32()
+            p.put(mut c,33.0+t*1.5,3.0+t,1.5,6.0-t*2.0,signal)
+        }
+    } else if a.status=="queued" || a.status=="starting" || a.status=="preparing" {
+        p.put(mut c,32.0,3.0,6.0,2.0,signal)
+        p.put(mut c,34.0,5.0,2.0,2.0,signal)
+        p.put(mut c,32.0,7.0,6.0,2.0,signal)
+    } else if a.status=="completed" {
+        for j in 0..4 {
+            let t=j.to_f32()
+            p.put(mut c,33.0+t,7.0-t,2.0,2.0,signal)
+        }
+        p.put(mut c,32.0,6.0,2.0,2.0,signal)
+    } else if a.status=="failed" {
+        p.put(mut c,34.0,2.0,2.0,4.0,signal)
+        p.put(mut c,34.0,7.0,2.0,2.0,signal)
+    } else {
+        p.put(mut c,32.0,3.0,2.0,6.0,signal)
+        p.put(mut c,36.0,3.0,2.0,6.0,signal)
+    }
 }
 
 test "every room and costume fits its own GPU canvas" {
@@ -139,9 +160,9 @@ test "a fully populated scene leaves GPU stroke space for the tower and an open 
         friend(mut c,Stamp { x:20.0,y:20.0,u:2.0 },id,true,1)
         if c.len()>peak { peak=c.len() }
     }
-    // Six extra strokes per desk for its label and lamp, four for selection.
+    // Nine extra strokes per desk for its label and lamp, four for selection.
     // The card reuses one more portrait. Reserve 530 for signs, windows and icons.
-    assert strokes+24*(peak+6)+4+peak+530<=4096
+    assert strokes+24*(peak+9)+4+peak+530<=4096
     let tris:u64=0
     for part in 0..4 {
         let c=ui.canvas.Ctx.new(area,0)

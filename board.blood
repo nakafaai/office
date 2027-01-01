@@ -20,6 +20,7 @@ pub struct Board {
     phase: u64 = 0
     busy: u64 = 0
     offline: bool = false
+    opening:str=""
     notice: str = ""
 }
 
@@ -110,6 +111,10 @@ pub fn arrange(mut s: Board) {
     fill_rooms(mut s,true)
     s.live_rooms=s.rooms.len()
     fill_rooms(mut s,false)
+    seat_floor(mut s)
+}
+
+pub fn seat_floor(mut s:Board) {
     if s.floor >= floor_count(s) { s.floor = 0 }
     let (start,end)=floor_span(s,s.floor)
     let seats: Vec<u64> = []

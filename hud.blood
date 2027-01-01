@@ -171,7 +171,10 @@ priv fn note(mut v:ui.View<Msg>,s:Board,a:Agent,id:u64,u:f32) {
                 fact(mut v,"model",2,if a.model=="" { a.provider.clone() } else { a.model.clone() },80.0,u)
             }
             v.spacer("tail",.Hug,.Fixed { pt:3.0*u })
-            chip(mut v,.Open,"open",tr(s.indonesian,"Open T3 Code","Buka T3 Code"),78.0,u,.Open)
+            let opening=s.opening==s.selected
+            let dots=match s.phase%3 { 0=>".",1=>"..",_=>"..." }
+            let label=if opening { tr(s.indonesian,"Opening$dots","Membuka$dots") } else { tr(s.indonesian,"Open T3 Code","Buka T3 Code") }
+            chip(mut v,if opening { .Other } else { .Open },"open",label,78.0,u,.Open)
         }
     }
 }

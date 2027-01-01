@@ -22,7 +22,7 @@ On Windows use `-o office.exe` and run `.\office.exe`. The app uses Blood's GPU 
 
 ## Working in Office
 
-The first floor shows active work, including child threads. A green light marks work in progress, amber signals a waiting or interrupted state, and blue marks a completed run. The tower shows all floors at once, starting at ground level. Each floor holds up to 24 desks. Active and waiting threads occupy the lower floors. The quieter floors above hold other unsettled threads. The green sign and arrow mark the selected floor. Rooms are created from T3 project IDs and parent threads. Each room has six seats. Overflow creates additional rooms and floors automatically. Up to four rooms fit on each floor. Threads without a project use General.
+The first floor shows active work, including child threads. Each desk shows its thread title, a status label and an icon. A green triangle marks a running task, a gold hourglass marks queued or starting work, and a check marks a completed run. The card names the current tool activity when T3 reports one. Working is the fallback for a running task with no more specific activity. The tower shows all floors at once, starting at ground level. Each floor holds up to 24 desks. Active and waiting threads occupy the lower floors. The quieter floors above hold other unsettled threads. The green sign and arrow mark the selected floor. Rooms are created from T3 project IDs and parent threads. Each room has six seats. Overflow creates additional rooms and floors automatically. Up to four rooms fit on each floor. Threads without a project use General.
 
 | Control | Action |
 | --- | --- |
@@ -34,7 +34,7 @@ The first floor shows active work, including child threads. A green light marks 
 
 English is the default. Choose **ID** for Indonesian and **EN** to switch back. The local preference is stored in `~/.nakafa-office-language`. Thread titles, project names and plan text stay in their original language.
 
-**Open T3 Code** sends the selected environment and thread ID to the installed T3 Code desktop app through its registered `t3code` protocol. The app must have access to that environment. Office never falls back to a hosted page. Tasks with a structured T3 plan show completed and total steps. Other tasks show their most recent recorded activity. All status indicators come from T3 and cannot be manually overridden. Nicknames and animal appearances distinguish people on the same floor.
+**Open T3 Code** sends the selected environment and thread ID to the installed T3 Code desktop app through its registered `t3code` protocol. The app must have access to that environment. The button shows an opening indicator during handoff and ignores repeated clicks. On Windows, Office clears its inherited `ELECTRON_RUN_AS_NODE` flag before invoking the desktop protocol. Office never falls back to a hosted page. Tasks with a structured T3 plan show completed and total steps. Other tasks show their most recent recorded activity. All status indicators come from T3 and cannot be manually overridden. Nicknames and animal appearances distinguish people on the same floor.
 
 Office reads the local T3 Code v2 SQLite projections in read-only mode every few seconds. Set `T3CODE_HOME` to select a custom T3 home. This integration depends on T3's internal schema. It was tested against the January 1 nightly build 0.1.19-nightly.20270101.7111. A schema change can make the feed unavailable. The displayed run state is the latest recorded by T3. Keep the T3 server running to receive updates.
 

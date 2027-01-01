@@ -31,8 +31,14 @@ priv fn draw_room(mut v: ui.View<Msg>, s: Board, index: u64, u: f32) {
                                 v.spacer("air",.Hug,.Fixed { pt: 36.0*u })
                                 let sel = s.selected == key
                                 let st = v.style(ui.Style { font: ui.Font.aligned(6.7*u,16,.Center), bg: .Some(color(if sel { 0xffd566 } else { 0x503943 })), color: .Some(color(if sel { 0x503943 } else { 0xfff4cd })), hover_bg: .Some(color(0x986346)), radius: 2.0*u })
-                                v.button_box("name",first_name(s.ids[spot]),.Fixed { pt: 34.0*u },.Fixed { pt: 9.0*u },st,Msg.Pick { key })
                                 let a=s.agents[s.seats[spot]]
+                                let (status,bg,_)=badge_status(a.status,s.indonesian)
+                                v.row("identity",ui.Box { w:.Fixed { pt:58.0*u },h:.Fixed { pt:9.0*u },gap:u,justify:.Center }) { mut v =>
+                                    v.button_box("name",first_name(s.ids[spot]),.Fixed { pt:25.0*u },.Fixed { pt:9.0*u },st,Msg.Pick { key })
+                                    v.col("badge",ui.Box { w:.Fixed { pt:32.0*u },h:.Fixed { pt:9.0*u },justify:.Center,align:.Center,style:v.style(ui.Style { bg:.Some(color(bg)),radius:2.0*u }) }) { mut v =>
+                                        caption(mut v,"status",status,0xfffae7,6.5*u,30.0*u,9.0*u)
+                                    }
+                                }
                                 let summary=if a.title!="" { a.title.clone() } else if a.step!="" { a.step.clone() } else { activity(a,s.indonesian) }
                                 desk_task(mut v,summary,u)
                             }
