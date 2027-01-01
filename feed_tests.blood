@@ -10,10 +10,14 @@ priv fn fixture(db: u64, sql: std.ffi.CStr) needs { Reader } {
 
 priv fn schema(db: u64) needs { Reader } {
     fixture(db, c"CREATE TABLE projection_projects(project_id, title)")
-    fixture(db, c"CREATE TABLE orchestration_v2_projection_threads(thread_id, title, project_id, provider_instance_id, payload_json, created_at, updated_at, archived_at, deleted_at)")
+    fixture(db, c"CREATE TABLE orchestration_v2_projection_threads(thread_id, title, project_id, provider_instance_id, payload_json, created_at, updated_at, archived_at, deleted_at, active_provider_thread_id)")
     fixture(db, c"CREATE TABLE orchestration_v2_projection_runs(run_id, thread_id, ordinal, status, completed_at, payload_json)")
     fixture(db, c"CREATE TABLE orchestration_v2_projection_plans(run_id, payload_json)")
-    fixture(db, c"CREATE TABLE orchestration_v2_projection_turn_items(run_id, ordinal, type, status, updated_at)")
+    fixture(db, c"CREATE TABLE orchestration_v2_projection_turn_items(run_id, ordinal, type, status, updated_at, thread_id, turn_item_id, node_id, payload_json)")
+    fixture(db, c"CREATE TABLE orchestration_v2_projection_provider_threads(thread_id, provider_thread_id, payload_json)")
+    fixture(db, c"CREATE TABLE orchestration_v2_projection_nodes(thread_id, node_id, run_id, kind, status, started_at)")
+    fixture(db, c"CREATE TABLE orchestration_v2_projection_messages(message_id, role, payload_json)")
+    fixture(db, c"CREATE TABLE orchestration_v2_projection_subagents(thread_id, subagent_id, run_id, status, origin, completion_delivery_state)")
 }
 
 test "active run owns the desk, activity and plan despite newer terminal runs" {
@@ -24,7 +28,7 @@ test "active run owns the desk, activity and plan despite newer terminal runs" {
         schema(db)
         fixture(db, c"INSERT INTO orchestration_v2_projection_threads(thread_id, payload_json) VALUES ('live','{}'), ('settled',json_object('settledAt','past')), ('idle','{}')")
         fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('work','live',1,'running',NULL,'{}'),('stop','live',2,'cancelled','2026-01-02','{}'),('fail','live',3,'failed','2026-01-03','{}'),('done','live',4,'completed','2026-01-04','{}')")
-        fixture(db, c"INSERT INTO orchestration_v2_projection_turn_items VALUES ('work',1,'command_execution','running','now'),('done',9,'assistant_message','completed','past')")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_turn_items(run_id,ordinal,type,status,updated_at) VALUES ('work',1,'command_execution','running','now'),('done',9,'assistant_message','completed','past')")
         fixture(db, c"INSERT INTO orchestration_v2_projection_plans VALUES ('work',json_object('steps',json_array(json_object('status','completed'),json_object('status','in_progress','text','Build')))),('done','{}')")
         let .Some(rows) = read_desks(db, "local") else { assert false; return }
         assert rows.len() == 2
@@ -76,5 +80,110 @@ test "terminal fallback skips overlapping unstarted cancellations but keeps genu
         fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('stop','desk',4,'cancelled','2026-01-05',json_object('startedAt','2026-01-04'))")
         let .Some(stop) = read_desks(db, "local") else { assert false; return }
         assert stop[0].status == "cancelled"
+    }
+}
+
+priv fn expect_status(db:u64, expected:str) needs { Reader } {
+    let .Some(rows) = read_desks(db, "local") else { assert false; return }
+    assert rows.len() == 1
+    assert rows[0].status == expected
+}
+
+test "a watched PR holds the thread after the run ends until its checks finish" {
+    provide { Reader } {
+        let db:u64 = 0
+        assert Reader.open(c":memory:", mut db, 6, 0) == 0
+        defer { let _ = Reader.close(db) }
+        schema(db)
+        fixture(db, c"INSERT INTO orchestration_v2_projection_threads(thread_id,payload_json) VALUES ('desk',json_object('pullRequests',json_array(json_object('watch',json_object('checksPending',1)))))")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('task','desk',66,'completed','2026-01-03','{}'),('stop','desk',67,'cancelled','2026-01-02','{}')")
+        let .Some(ci) = read_desks(db,"local") else { assert false; return }
+        assert ci[0].status == "waiting"
+        assert activity(ci[0],false) == "Waiting for CI"
+        assert activity(ci[0],true) == "Menunggu CI"
+        fixture(db, c"UPDATE orchestration_v2_projection_threads SET payload_json=json_set(payload_json,'$.pullRequests[0].watch.checksPending',0)")
+        expect_status(db,"completed")
+        fixture(db, c"UPDATE orchestration_v2_projection_threads SET payload_json=json_set(payload_json,'$.pullRequests[0].watch.until','merged')")
+        expect_status(db,"waiting")
+        fixture(db, c"UPDATE orchestration_v2_projection_threads SET payload_json=json_set(payload_json,'$.pullRequests[0].source','stack-dismissed')")
+        expect_status(db,"completed")
+    }
+}
+
+test "only awaited monitors hold completion, and neither active work nor failure is hidden" {
+    provide { Reader } {
+        let db:u64 = 0
+        assert Reader.open(c":memory:", mut db, 6, 0) == 0
+        defer { let _ = Reader.close(db) }
+        schema(db)
+        fixture(db, c"INSERT INTO orchestration_v2_projection_threads(thread_id,payload_json,active_provider_thread_id) VALUES ('desk','{}','current')")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('task','desk',1,'completed','2026-01-03','{}')")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_provider_threads VALUES ('desk','current',json_object('pendingBackgroundTasks',json_array(json_object('taskId','m','kind','monitor')))),('desk','old',json_object('pendingBackgroundTasks',json_array(json_object('taskId','s','kind','subagent'))))")
+        expect_status(db,"completed")
+        fixture(db, c"UPDATE orchestration_v2_projection_provider_threads SET payload_json=json_set(payload_json,'$.pendingBackgroundTasks[0].awaited',1)")
+        expect_status(db,"waiting")
+        fixture(db, c"UPDATE orchestration_v2_projection_runs SET status='failed'")
+        expect_status(db,"failed")
+        fixture(db, c"UPDATE orchestration_v2_projection_runs SET status='running'")
+        expect_status(db,"running")
+    }
+}
+
+test "a child holds completion until the result is delivered, persistent tools do not" {
+    provide { Reader } {
+        let db:u64 = 0
+        assert Reader.open(c":memory:", mut db, 6, 0) == 0
+        defer { let _ = Reader.close(db) }
+        schema(db)
+        fixture(db, c"INSERT INTO orchestration_v2_projection_threads(thread_id,payload_json) VALUES ('desk','{}')")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('task','desk',1,'completed','2026-01-03',json_object('delegatedCompletion',json_object('disposition','open','delivery',json_object('messageId','msg'))))")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_turn_items(thread_id,run_id,node_id,type,status,payload_json) VALUES ('desk','task','child','subagent','running','{}'),('desk','task','tool','dynamic_tool','running',json_object('input',json_object('persistent',1)))")
+        expect_status(db,"waiting")
+        fixture(db, c"UPDATE orchestration_v2_projection_turn_items SET status='completed' WHERE node_id='child'")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_subagents VALUES ('desk','child','task','completed','app_owned','pending')")
+        expect_status(db,"waiting")
+        fixture(db, c"UPDATE orchestration_v2_projection_subagents SET completion_delivery_state='delivered'")
+        expect_status(db,"completed")
+        fixture(db, c"UPDATE orchestration_v2_projection_turn_items SET payload_json='{}' WHERE node_id='tool'")
+        expect_status(db,"waiting")
+        fixture(db, c"UPDATE orchestration_v2_projection_runs SET status='rolled_back'")
+        expect_status(db,"rolled_back")
+    }
+}
+
+test "provider subagents can work without a run" {
+    provide { Reader } {
+        let db:u64 = 0
+        assert Reader.open(c":memory:", mut db, 6, 0) == 0
+        defer { let _ = Reader.close(db) }
+        schema(db)
+        fixture(db, c"INSERT INTO orchestration_v2_projection_threads(thread_id,payload_json) VALUES ('desk',json_object('creationSource','provider','lineage',json_object('relationshipToParent','subagent')))")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_nodes VALUES ('desk','node',NULL,'root_turn','pending','now')")
+        expect_status(db,"starting")
+        fixture(db, c"UPDATE orchestration_v2_projection_nodes SET status='running'")
+        expect_status(db,"running")
+        fixture(db, c"UPDATE orchestration_v2_projection_nodes SET status='completed'")
+        expect_status(db,"idle")
+    }
+}
+
+test "latest activity wins, quiet maintenance is hidden and queued work cannot hide a quota failure" {
+    provide { Reader } {
+        let db:u64 = 0
+        assert Reader.open(c":memory:", mut db, 6, 0) == 0
+        defer { let _ = Reader.close(db) }
+        schema(db)
+        fixture(db, c"INSERT INTO orchestration_v2_projection_threads(thread_id,payload_json) VALUES ('desk','{}')")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('task','desk',1,'running',NULL,'{}'),('reply','desk',2,'waiting',NULL,'{}')")
+        expect_status(db,"waiting")
+        fixture(db, c"UPDATE orchestration_v2_projection_runs SET status='completed',completed_at='2026-01-01'")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_messages VALUES ('msg','user',json_object('text','/compact','idleCompaction',1))")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('maintenance','desk',3,'running',NULL,json_object('userMessageId','msg'))")
+        expect_status(db,"completed")
+        fixture(db, c"UPDATE orchestration_v2_projection_runs SET status='failed',completed_at='2026-01-03' WHERE run_id='maintenance'")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('next','desk',4,'queued',NULL,'{}')")
+        expect_status(db,"queued")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_turn_items(thread_id,run_id,type,status,payload_json) VALUES ('desk','maintenance','error','failed',json_object('failure',json_object('class','usage_limit')))")
+        expect_status(db,"failed")
     }
 }
