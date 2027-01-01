@@ -41,9 +41,63 @@ pub fn read_agents() -> Option<Vec<Agent>> needs { Reader, std.sys.Env, std.sys.
         }
     }
     defer { let _ = Reader.close(db) }
+    read_desks(db, env)
+}
+
+pub fn read_desks(db: u64, env: str) -> Option<Vec<Agent>> needs { Reader } {
     let stmt: u64 = 0
-    let query = c"SELECT t.thread_id,t.title,p.title,t.provider_instance_id,json_extract(t.payload_json,'$.modelSelection.model'),coalesce(r.status,'idle'),json_extract(t.payload_json,'$.lineage.parentThreadId'),coalesce(item.updated_at,t.updated_at),coalesce(item.type,'')||'/'||coalesce(item.status,''),(SELECT count(CASE WHEN json_extract(j.value,'$.status')='completed' THEN 1 END)||'/'||count(*) FROM json_each(plan.payload_json,'$.steps') j),(SELECT substr(json_extract(j.value,'$.text'),1,160) FROM json_each(plan.payload_json,'$.steps') j WHERE json_extract(j.value,'$.status') IN ('running','in_progress') LIMIT 1),t.project_id FROM orchestration_v2_projection_threads t LEFT JOIN projection_projects p USING(project_id) LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id=t.thread_id AND r.ordinal=(SELECT max(s.ordinal) FROM orchestration_v2_projection_runs s WHERE s.thread_id=t.thread_id) LEFT JOIN orchestration_v2_projection_plans plan ON plan.rowid=(SELECT pl.rowid FROM orchestration_v2_projection_plans pl WHERE pl.run_id=r.run_id ORDER BY pl.rowid DESC LIMIT 1) LEFT JOIN orchestration_v2_projection_turn_items item ON item.rowid=(SELECT it.rowid FROM orchestration_v2_projection_turn_items it WHERE it.run_id=r.run_id ORDER BY it.ordinal DESC LIMIT 1) WHERE t.archived_at IS NULL AND t.deleted_at IS NULL AND (json_extract(t.payload_json,'$.settledAt') IS NULL OR r.status IN ('running','waiting','preparing','queued','starting')) ORDER BY t.created_at,t.thread_id"
-    if Reader.prepare(db, query, -1, mut stmt, 0) != 0 { return .None }
+    // T3 allocates ordinals on request. A later request can finish or be
+    // cancelled while the earlier run still owns the thread.
+    let sql = """
+        SELECT t.thread_id, t.title, p.title, t.provider_instance_id,
+               json_extract(t.payload_json, '$.modelSelection.model'),
+               coalesce(r.status, 'idle'), json_extract(t.payload_json, '$.lineage.parentThreadId'),
+               coalesce(item.updated_at, t.updated_at),
+               coalesce(item.type, '') || '/' || coalesce(item.status, ''),
+               (SELECT count(CASE WHEN json_extract(j.value, '$.status') = 'completed' THEN 1 END)
+                       || '/' || count(*) FROM json_each(plan.payload_json, '$.steps') j),
+               (SELECT substr(json_extract(j.value, '$.text'), 1, 160)
+                FROM json_each(plan.payload_json, '$.steps') j
+                WHERE json_extract(j.value, '$.status') IN ('running', 'in_progress') LIMIT 1),
+               t.project_id
+        FROM orchestration_v2_projection_threads t
+        LEFT JOIN projection_projects p USING(project_id)
+        LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = coalesce(
+            (SELECT s.run_id FROM orchestration_v2_projection_runs s
+             WHERE s.thread_id = t.thread_id
+               AND s.status IN ('preparing', 'starting', 'running', 'waiting', 'queued')
+               AND NOT (s.status = 'queued' AND json_extract(CASE WHEN json_valid(s.payload_json) THEN s.payload_json END, '$.queueHeld') IS 1)
+             ORDER BY CASE s.status WHEN 'queued' THEN 2 WHEN 'waiting' THEN 1 ELSE 0 END,
+                      s.ordinal DESC LIMIT 1),
+            (SELECT s.run_id FROM orchestration_v2_projection_runs s
+             WHERE json_extract(t.payload_json, '$.settledAt') IS NULL
+               AND s.thread_id = t.thread_id AND s.status <> 'queued'
+               AND NOT (s.status = 'cancelled'
+                        AND json_extract(CASE WHEN json_valid(s.payload_json) THEN s.payload_json END, '$.startedAt') IS NULL
+                        AND s.completed_at IS NOT NULL AND EXISTS (
+                            SELECT 1 FROM orchestration_v2_projection_runs prev
+                            WHERE prev.thread_id = s.thread_id AND prev.ordinal < s.ordinal
+                              AND prev.status <> 'queued' AND prev.completed_at >= s.completed_at
+                        ))
+             ORDER BY s.ordinal DESC LIMIT 1)
+        )
+        LEFT JOIN orchestration_v2_projection_plans plan ON plan.rowid = (
+            SELECT pl.rowid FROM orchestration_v2_projection_plans pl
+            WHERE pl.run_id = r.run_id ORDER BY pl.rowid DESC LIMIT 1
+        )
+        LEFT JOIN orchestration_v2_projection_turn_items item ON item.rowid = (
+            SELECT it.rowid FROM orchestration_v2_projection_turn_items it
+            WHERE it.run_id = r.run_id ORDER BY it.ordinal DESC LIMIT 1
+        )
+        WHERE t.archived_at IS NULL AND t.deleted_at IS NULL
+          AND (json_extract(t.payload_json, '$.settledAt') IS NULL
+               OR r.status IN ('running', 'waiting', 'preparing', 'queued', 'starting'))
+        ORDER BY t.created_at, t.thread_id
+        """
+    provide { std.mem.Arena } {
+        let .Ok(query) = try std.ffi.CStr.from_str(sql) else { return .None }
+        if Reader.prepare(db, query, -1, mut stmt, 0) != 0 { return .None }
+    }
     defer { let _ = Reader.finish(stmt) }
     let out: Vec<Agent> = []
     loop {
