@@ -49,9 +49,11 @@ priv fn campus(mut v: ui.View<Msg>, s: Board, w: f32, u: f32) {
     let margin = (w-MAP_W*u)*0.5
     let box = ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: MAP_H*u } }
     v.stack("campus",box) { mut v =>
-        v.canvas("garden",ui.Size { w, h: MAP_H*u }) { mut c, _ => garden(mut c,margin,u,MAP_H*u,w) }
-        for n in 0..4 {
-            v.canvas("trees-$n",ui.Size { w, h: MAP_H*u }) { mut c, _ => orchard(mut c,u,w,n/2,n%2) }
+        for part in 0..4 {
+            v.canvas("garden-$part",ui.Size { w, h: MAP_H*u }) { mut c, _ => garden(mut c,margin,u,MAP_H*u,w,part) }
+        }
+        for n in 0..8 {
+            v.canvas("trees-$n",ui.Size { w, h: MAP_H*u }) { mut c, _ => orchard(mut c,u,w,n/4,n%4) }
         }
         v.col("village",ui.Box { gap: 14.0*u, justify: .Center, ..box }) { mut v =>
             for row in 0..2 {
@@ -94,8 +96,9 @@ pub fn draw(_window: u64, s: Board, mut v: ui.View<Msg>) {
     v.key(.Escape,ui.Mods {},.Dismiss)
     v.key(.Char { ch: 102 },ui.Mods {},.Full)
     let screen = ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } }
-    v.stack("office",screen) { mut v =>
-        v.row("world",ui.Box { align:.Center, style: v.style(ui.Style { bg: .Some(color(0x75aa60)) }), ..screen }) { mut v =>
+    v.stack("office",ui.Box { style:v.style(ui.Style { bg:.Some(color(0x82b95d)) }),..screen }) { mut v =>
+        meadow(mut v,w,h,u,s.phase)
+        v.row("world",ui.Box { align:.Center, ..screen }) { mut v =>
             tower(mut v,s,u)
             campus(mut v,s,w-88.0*u,u)
         }

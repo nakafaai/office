@@ -1,0 +1,104 @@
+namespace office
+
+// Every patch has its own stroke budget. The seeded positions stay still when
+// the application refreshes a thread or redraws an animation frame.
+priv fn wildflowers(mut c:ui.canvas.Ctx, w:f32,h:f32,u:f32,band:u64) {
+    for k in 0..11 {
+        let j=k+band*11
+        let x=((j*271+j*j*17)%991).to_f32()*w/991.0
+        let y=(band.to_f32()+((j*37+j*j*13)%127).to_f32()/127.0)*h/6.0
+        let p=Stamp { terrain:true, x,y,u }
+        p.put(mut c,0.0,2.0,5.0,1.0,0x679e52)
+        p.put(mut c,1.0,0.0,1.0,2.0,0x9aca63)
+        p.put(mut c,3.0,1.0,1.0,1.0,0xbcdc6b)
+        if j%4==0 {
+            p.put(mut c,5.0,1.0,1.0,3.0,0x437951)
+            p.soft(mut c,4.0,-1.0,3.0,3.0,if j%3==0 { 0xff9f9e } else { 0xfff9d1 })
+            p.put(mut c,5.0,0.0,1.0,1.0,0xffbc41)
+        }
+    }
+}
+
+priv fn pond(mut c:ui.canvas.Ctx,p:Stamp,phase:u64) {
+    for i in 0..4 {
+        let f=i.to_f32()
+        let ink=match i { 0=>0x518550u32,1=>0xe2bf71u32,2=>0x95ead2u32,_=>0x53b9c9u32 }
+        p.soft(mut c,6.0+f,4.0+f,46.0-2.0*f,22.0-2.0*f,ink)
+        p.soft(mut c,13.0+f,1.0+f,30.0-2.0*f,29.0-2.0*f,ink)
+        p.soft(mut c,2.0+f,10.0+f,56.0-2.0*f,12.0-2.0*f,ink)
+    }
+    for i in 0..12 {
+        let x=11.0+((i*17)%34).to_f32()+((phase/4+i)%3).to_f32()
+        let y=8.0+((i*7)%14).to_f32()+(i%6).to_f32()
+        p.put(mut c,x,y,4.0,1.0,if i%3==0 { 0xd4ffec } else { 0x7adad8 })
+    }
+    for i in 0..3 {
+        let x=10.0+i.to_f32()*13.0
+        let y=if i==1 { 21.0 } else { 10.0 }
+        p.soft(mut c,x,y+1.0,8.0,4.0,0x397d75)
+        p.soft(mut c,x,y,8.0,4.0,0x8dd357)
+        p.put(mut c,x+3.0,y,1.0,2.0,0x488b69)
+    }
+    p.soft(mut c,38.0,7.0,5.0,4.0,0xff97ac)
+    p.put(mut c,39.0,8.0,2.0,2.0,0xfff0a3)
+}
+
+priv fn blossom(mut c:ui.canvas.Ctx,p:Stamp) {
+    p.soft(mut c,1.0,22.0,23.0,6.0,0x51844f)
+    p.put(mut c,10.0,16.0,6.0,10.0,0x623e46)
+    p.put(mut c,11.0,18.0,2.0,7.0,0xb06a44)
+    for i in 0..3 {
+        let x=i.to_f32()*7.0
+        let y=if i==1 { 0.0 } else { 6.0 }
+        p.soft(mut c,x,y+2.0,13.0,12.0,0x763e53)
+        p.soft(mut c,x+2.0,y,9.0,16.0,0x763e53)
+        p.soft(mut c,x+1.0,y+2.0,11.0,11.0,0xde6477)
+        p.soft(mut c,x+2.0,y+2.0,9.0,8.0,0xff9b98)
+        p.put(mut c,x+3.0,y+3.0,4.0,2.0,0xffc7ad)
+        p.put(mut c,x+7.0,y+7.0,2.0,2.0,0xffdfb8)
+    }
+}
+
+pub fn meadow(mut v:ui.View<Msg>,w:f32,h:f32,u:f32,phase:u64) {
+    let area=ui.Size { w,h }
+    for band in 0..6 {
+        v.canvas("grass-$band",area) { mut c,_ => wildflowers(mut c,w,h,u,band) }
+    }
+    for part in 0..3 {
+    v.canvas("walk-$part",area) { mut c,_ =>
+        let middle=w*0.5+44.0*u
+        if part==0 {
+        patch(mut c,middle-7.0*u,0.0,14.0*u,h,0xe9bb76)
+        patch(mut c,65.0*u,h*0.5-6.0*u,w-65.0*u,12.0*u,0xe9bb76)
+        } else {
+            let side=part-1
+            let y=if side==0 { 1.0*u } else { h-15.0*u }
+            for j in 0..10 {
+                let x=(94.0+j.to_f32()*44.0)*u
+                if x<middle+12.0*u && x+45.0*u>middle-12.0*u { continue }
+                let p=Stamp { terrain:true, x,y,u }
+                p.put(mut c,0.0,6.0,45.0,3.0,0x89503c)
+                p.put(mut c,0.0,6.0,45.0,1.0,0xffc268)
+                p.soft(mut c,1.0,2.0,5.0,11.0,0x754841)
+                p.put(mut c,2.0,3.0,3.0,8.0,0xd78c4d)
+                p.put(mut c,2.0,3.0,3.0,2.0,0xffdb85)
+            }
+        }
+    }
+    }
+    v.canvas("pond",area) { mut c,_ => pond(mut c,Stamp { terrain:true, x:13.0*u,y:h-37.0*u,u },phase) }
+    for n in 0..3 {
+        v.canvas("cherry-$n",area) { mut c,_ =>
+            blossom(mut c,Stamp { terrain:true,x:(5.0+n.to_f32()*25.0)*u,y:if n==1 { 10.0*u } else { 4.0*u },u })
+        }
+    }
+}
+
+test "landscape patches keep their stroke budgets" {
+    let c=ui.canvas.Ctx.new(ui.Rect.new(0.0,0.0,1048.0,640.0),0)
+    wildflowers(mut c,1048.0,640.0,2.0,0)
+    assert c.dropped()==0 && c.tri_len()<128
+    c=ui.canvas.Ctx.new(ui.Rect.new(0.0,0.0,1048.0,640.0),0)
+    pond(mut c,Stamp { terrain:true, x:0.0,y:0.0,u:2.0 },0)
+    assert c.dropped()==0 && c.tri_len()<128
+}

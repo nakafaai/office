@@ -80,10 +80,10 @@ pub fn room(mut c:ui.canvas.Ctx,index:u64,u:f32) {
     for j in 0..15 {
         let y=22.0+j.to_f32()*8.0
         p.put(mut c,2.0,y,192.0,1.0,grain)
-        for k in 0..5 {
-            let x=4.0+k.to_f32()*38.0+(j%2).to_f32()*14.0
+        for k in 0..4 {
+            let x=4.0+k.to_f32()*47.0+(j%2).to_f32()*14.0
             p.put(mut c,x,y+1.0,1.0,7.0,grain)
-            p.put(mut c,x+4.0,y+3.0,5.0,1.0,if (j+k)%2==0 { grain } else { 0xffd69f })
+            if (j+k)%3==0 { p.put(mut c,x+4.0,y+3.0,5.0,1.0,0xffd69f) }
         }
     }
     p.put(mut c,2.0,2.0,192.0,17.0,wall)

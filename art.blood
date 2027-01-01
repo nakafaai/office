@@ -8,60 +8,78 @@ pub const ROOM_H:f32=148.0
 pub const MAP_W:f32=436.0
 pub const MAP_H:f32=320.0
 
+// Terrain renders in the GPU triangle pass below the character strokes.
+pub fn patch(mut c:ui.canvas.Ctx,x:f32,y:f32,w:f32,h:f32,rgb:u32) {
+    let a=ui.canvas.Pt.new(x,y)
+    let b=ui.canvas.Pt.new(x+w,y)
+    let d=ui.canvas.Pt.new(x,y+h)
+    let e=ui.canvas.Pt.new(x+w,y+h)
+    let ink=ui.Color.from_rgb(rgb,1.0)
+    c.tri_solid(a,b,e,ink,0)
+    c.tri_solid(a,e,d,ink,0)
+}
+
 pub fn tile(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, color: u32) {
     let line = ui.canvas.StrokeStyle { width: h, ink: ui.Color.from_rgb(color, 1.0) }
     c.line(ui.canvas.Pt.new(x, y + h * 0.5), ui.canvas.Pt.new(x + w, y + h * 0.5), line)
 }
 
 priv fn pine(mut c: ui.canvas.Ctx, x: f32, y: f32, u: f32, shade: bool) {
-    tile(mut c,x+2.0*u,y+12.0*u,12.0*u,3.0*u,0x34604c)
-    tile(mut c,x+6.0*u,y+9.0*u,4.0*u,6.0*u,0x674433)
+    patch(mut c,x+2.0*u,y+12.0*u,12.0*u,3.0*u,0x34604c)
+    patch(mut c,x+6.0*u,y+9.0*u,4.0*u,6.0*u,0x674433)
     for j in 0..3 {
         let f = j.to_f32()
         let left = x + (1.0 + f * 2.0) * u
         let top = y + (8.0 - f * 4.0) * u
         let w = (14.0 - f * 4.0)*u
-        tile(mut c,left,top,w,4.0*u,0x285846)
-        tile(mut c,left+u,top-u,w-2.0*u,4.0*u,if shade { 0x38856a } else { 0x559952 })
-        tile(mut c,left+2.0*u,top-u,2.0*u,u,if shade { 0x78b78a } else { 0xa2cb63 })
+        patch(mut c,left,top,w,4.0*u,0x285846)
+        patch(mut c,left+u,top-u,w-2.0*u,4.0*u,if shade { 0x38856a } else { 0x559952 })
+        patch(mut c,left+2.0*u,top-u,2.0*u,u,if shade { 0x78b78a } else { 0xa2cb63 })
     }
 }
 
-pub fn garden(mut c: ui.canvas.Ctx, margin: f32, u: f32, height: f32, width: f32) {
-    tile(mut c,0.0,0.0,width,height,0x75aa60)
-    tile(mut c,margin+211.0*u,0.0,14.0*u,height,0xe9bb76)
-    tile(mut c,0.0,154.0*u,width,12.0*u,0xe9bb76)
-    for i in 0..46 {
+pub fn garden(mut c: ui.canvas.Ctx, margin: f32, u: f32, height: f32, width: f32, part:u64) {
+    if part==0 {
+        patch(mut c,margin+211.0*u,0.0,14.0*u,height,0xe9bb76)
+        patch(mut c,0.0,154.0*u,width,12.0*u,0xe9bb76)
+        return
+    }
+    if part==3 {
+        for i in 0..29 {
+            patch(mut c,margin+213.0*u,(i*11).to_f32()*u,3.0*u,u,0xffdb94)
+            patch(mut c,margin+220.0*u,(i*11+3).to_f32()*u,2.0*u,u,0xc89055)
+        }
+        return
+    }
+    for j in 0..23 {
+        let i=(part-1)*23+j
         let x = margin + (i*9).to_f32()*u
-        tile(mut c,x,155.0*u,3.0*u,u,0xf8d895)
-        tile(mut c,x+3.0*u,163.0*u,2.0*u,u,0xcb965a)
+        patch(mut c,x,155.0*u,3.0*u,u,0xf8d895)
+        patch(mut c,x+3.0*u,163.0*u,2.0*u,u,0xcb965a)
     }
-    for i in 0..29 {
-        tile(mut c,margin+213.0*u,(i*11).to_f32()*u,3.0*u,u,0xffdb94)
-        tile(mut c,margin+220.0*u,(i*11+3).to_f32()*u,2.0*u,u,0xc89055)
-    }
+
 }
 
 pub fn orchard(mut c: ui.canvas.Ctx, u: f32, width: f32, side: u64, row: u64) {
-    for k in 0..6 {
-        let j = row*6+k
-        let y = (j*27+1).to_f32()*u
+    for k in 0..3 {
+        let j = row*3+k
+        let y = (j*26+2).to_f32()*u
         if j == 6 { continue }
-        for layer in 0..2 {
-            let xx = 3.0*u + ((j*7)%4).to_f32()*u + layer.to_f32()*16.0*u
-            let x = if side==0 { xx } else { width-xx-16.0*u }
-            pine(mut c,x,y,u,(j+side+layer)%3==0)
-            tile(mut c,x+2.0*u,y+16.0*u,2.0*u,2.0*u,if j%2==0 { 0xffeff0 } else { 0xffdc77 })
-            tile(mut c,x+5.0*u,y+17.0*u,2.0*u,u,0x487e55)
-        }
+
+        let xx = 3.0*u + ((j*7)%4).to_f32()*u
+        let x = if side==0 { xx } else { width-xx-16.0*u }
+        pine(mut c,x,y,u,(j+side)%3==0)
+        patch(mut c,x+2.0*u,y+16.0*u,2.0*u,2.0*u,if j%2==0 { 0xffeff0 } else { 0xffdc77 })
+        patch(mut c,x+5.0*u,y+17.0*u,2.0*u,u,0x487e55)
     }
 }
 
 @derive(Copy)
-pub struct Stamp { x:f32, y:f32, u:f32 }
+pub struct Stamp { x:f32, y:f32, u:f32, terrain:bool=false }
 
 pub fn Stamp.put(p: Stamp, mut c: ui.canvas.Ctx, x:f32, y:f32, w:f32, h:f32, ink:u32) {
-    tile(mut c,p.x+x*p.u,p.y+y*p.u,w*p.u,h*p.u,ink)
+    if p.terrain { patch(mut c,p.x+x*p.u,p.y+y*p.u,w*p.u,h*p.u,ink) }
+    else { tile(mut c,p.x+x*p.u,p.y+y*p.u,w*p.u,h*p.u,ink) }
 }
 
 // Stair-step corners keep every outline on the same pixel grid.
@@ -105,4 +123,38 @@ test "every room and costume fits its own GPU canvas" {
             assert c.dropped() == 0
         }
     }
+}
+
+test "a fully populated scene leaves GPU stroke space for the tower and an open card" {
+    let area=ui.Rect.new(0.0,0.0,1048.0,640.0)
+    let strokes:u64=0
+    for i in 0..4 {
+        let c=ui.canvas.Ctx.new(area,0)
+        room(mut c,i,2.0)
+        strokes+=c.len()
+    }
+    let peak:u64=0
+    for id in 0..64 {
+        let c=ui.canvas.Ctx.new(area,0)
+        friend(mut c,Stamp { x:20.0,y:20.0,u:2.0 },id,true,1)
+        if c.len()>peak { peak=c.len() }
+    }
+    // Six extra strokes per desk for its label and lamp, four for selection.
+    // The card reuses one more portrait. Reserve 530 for signs, windows and icons.
+    assert strokes+24*(peak+6)+4+peak+530<=4096
+    let tris:u64=0
+    for part in 0..4 {
+        let c=ui.canvas.Ctx.new(area,0)
+        garden(mut c,0.0,2.0,640.0,872.0,part)
+        assert c.tri_len()<128
+        tris+=c.tri_len()
+        for side in 0..2 {
+            let trees=ui.canvas.Ctx.new(area,0)
+            orchard(mut trees,2.0,872.0,side,part)
+            assert trees.tri_len()<128
+            tris+=trees.tri_len()
+        }
+    }
+    // The remaining thirteen terrain canvases each hold at most 128 triangles.
+    assert tris+13*128<=4096
 }

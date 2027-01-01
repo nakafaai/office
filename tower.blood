@@ -57,10 +57,13 @@ priv fn facade(mut c:ui.canvas.Ctx,u:f32,h:f32,here:bool,lit:bool,active:bool,co
     p.soft(mut c,11.0,y,53.0,12.0,ink)
     p.soft(mut c,12.0,y+1.0,51.0,10.0,if here { 0x91edbb } else if lit { 0xffed97 } else { 0xffe6b9 })
     if here {
-        for i in 0..5 {
+        for i in 0..6 {
             let t=i.to_f32()
-            p.put(mut c,79.0-t,y+1.0+t,4.0,10.0-2.0*t,ink)
-            p.put(mut c,80.0-t,y+2.0+t,2.0,8.0-2.0*t,0xffea80)
+            p.put(mut c,76.0+t,y+5.0-t,1.0,2.0+2.0*t,ink)
+        }
+        for i in 0..4 {
+            let t=i.to_f32()
+            p.put(mut c,78.0+t,y+5.0-t,1.0,2.0+2.0*t,0xffea80)
         }
     }
 }
@@ -91,7 +94,7 @@ priv fn storey(mut v:ui.View<Msg>,s:Board,level:u64,h:f32,u:f32) {
 
 pub fn tower(mut v:ui.View<Msg>,s:Board,u:f32) {
     let floors=floor_count(s)
-    let pitch=218.0/floors.to_f32()
+    let pitch=198.0/floors.to_f32()
     let h=if pitch>43.0 { 43.0 } else if pitch<16.0 { 16.0 } else { pitch }
     let unit=if pitch<16.0 { u*pitch/16.0 } else { u }
     v.col("building",ui.Box { w:.Fixed { pt:88.0*u },h:.Fixed { pt:MAP_H*u },align:.Center,justify:.Center }) { mut v =>
