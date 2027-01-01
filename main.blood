@@ -25,7 +25,7 @@ priv fn refresh(mut s: Board) needs { Reader, std.sys.Env, std.sys.Fs, std.sys.C
 }
 
 priv fn safe_link(value: str) -> bool {
-    if value.len() == 0 || value.len() > 1024 { return false }
+    if value == "." || value == ".." || value.len() == 0 || value.len() > 1024 { return false }
     let b: [u8] = value
     for ch in b {
         if !((ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 45 || ch == 95 || ch == 58 || ch == 37 || ch == 46) { return false }
@@ -33,12 +33,20 @@ priv fn safe_link(value: str) -> bool {
     true
 }
 
+priv fn thread_link(env: str, id: str) -> Option<str> {
+    if env.len() != 36 || !safe_link(env) || !safe_link(id) { return .None }
+    let bytes: [u8] = env
+    for ch in bytes {
+        if !((ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 70) || (ch >= 97 && ch <= 102) || ch == 45) { return .None }
+    }
+    let segment = std.text.replace(std.text.replace(id, "%", "%25"), ":", "%3A")
+    .Some("t3code://threads/${env}/$segment")
+}
+
 priv fn open_agent(a: Agent) -> bool needs { std.sys.Process } {
-    if !safe_link(a.env) || !safe_link(a.id) { return false }
-    let mac = std.os.macos()
-    let cmd = std.sys.command(if mac { "/usr/bin/open" } else { "C:\\Windows\\explorer.exe" })
-    let segment = std.text.replace(std.text.replace(a.id, "%", "%25"), ":", "%3A")
-    std.sys.arg(mut cmd, "https://app.t3.codes/threads/${a.env}/$segment")
+    let .Some(link) = thread_link(a.env,a.id) else { return false }
+    let cmd = std.sys.command(if std.os.macos() { "/usr/bin/open" } else { "C:\\Windows\\explorer.exe" })
+    std.sys.arg(mut cmd,link)
     cmd.timeout_ns = 4000000000
     let result: Option<std.sys.Output> = try std.sys.Process.run(cmd)
     if result is .None { return false }
@@ -73,7 +81,7 @@ priv fn update(mut s: Board, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Read
         .Open => {
             for a in s.agents {
                 if key_of(a) == s.selected {
-                    s.notice = if open_agent(a) { "Dibuka di T3" } else { "T3 tidak dapat dibuka" }
+                    s.notice = if open_agent(a) { "" } else { "T3 tidak dapat dibuka" }
                     return
                 }
             }
@@ -131,4 +139,13 @@ test "links only accept thread identifiers" {
     assert safe_link("mcp:launch:0b2")
     assert !safe_link("x /evil")
     assert !safe_link("https://example.org")
+}
+
+test "desktop links preserve the environment and encode each thread ID once" {
+    let env = "01234567-89ab-cdef-0123-456789abcdef"
+    assert thread_link(env,"mcp:abc%3A123") == .Some("t3code://threads/${env}/mcp%3Aabc%253A123")
+    assert thread_link(env,"task?prompt=hello") is .None
+    assert thread_link(env,"..") is .None
+    assert thread_link(env,"a/b") is .None
+    assert thread_link("missing","task") is .None
 }
