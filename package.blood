@@ -1,0 +1,15 @@
+Package {
+    name: "office"
+    version: "0.1.0"
+    entry: "office.main"
+    caps: [.Fs, .Process, .Env, .Clock, .Stdio, .Scheduler, .Net, .Random, .Tty, .Db]
+    ffi: Ffi {
+        symbols: ["sqlite3_open_v2", "sqlite3_prepare_v2", "sqlite3_step", "sqlite3_column_text", "sqlite3_finalize", "sqlite3_close"]
+        windows: Link { libs: ["winsqlite3"] }
+        macos: Link { libs: ["sqlite3"] }
+    }
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+    ]
+}

@@ -1,0 +1,118 @@
+namespace office
+
+@derive(std.Json)
+pub struct Label { key: str, lane: u64 }
+
+pub struct Board {
+    agents: Vec<Agent> = []
+    labels: Vec<Label> = []
+    selected: str = ""
+    mode: u64 = 0
+    filter: u64 = 0
+    phase: u64 = 0
+    offline: bool = false
+    notice: str = ""
+}
+
+pub fn key_of(a: Agent) -> str { "${a.env}/${a.id}" }
+
+pub fn running(status: str) -> bool {
+    status == "running" || status == "starting" || status == "preparing" || status == "queued"
+}
+
+pub fn lane_for(status: str) -> u64 {
+    if running(status) { return 0 }
+    if status == "completed" { return 4 }
+    if status == "waiting" || status == "failed" { return 2 }
+    3
+}
+
+pub fn lane_title(n: u64) -> str {
+    match n {
+        0 => "In progress"
+        1 => "Review"
+        2 => "Blocked"
+        3 => "On hold"
+        _ => "Complete"
+    }
+}
+
+pub fn lane(s: Board, a: Agent) -> u64 {
+    for label in s.labels {
+        if label.key == key_of(a) && label.lane < 5 { return label.lane }
+    }
+    lane_for(a.status)
+}
+
+pub fn set_lane(mut s: Board, n: u64) {
+    if s.selected == "" { return }
+    let next: Vec<Label> = []
+    for label in s.labels {
+        if label.key != s.selected { next.push(label.clone()) }
+    }
+    if n < 5 { next.push(Label { key: s.selected.clone(), lane: n }) }
+    s.labels = move next
+}
+
+pub fn visible(s: Board, a: Agent) -> bool {
+    match s.filter {
+        1 => running(a.status)
+        2 => a.machine == "PC"
+        3 => a.machine == "Mac"
+        _ => true
+    }
+}
+
+pub fn seed_for(id: str) -> u64 {
+    let n: u64 = 0
+    let bytes: [u8] = id
+    for b in bytes { n = (n * 131 + b.to_u64()) % 1000000007 }
+    n
+}
+
+pub fn short_name(a: Agent) -> str {
+    let n = seed_for(a.id)
+    let name = match n % 12 {
+        0 => "Ash"
+        1 => "Cleo"
+        2 => "Maple"
+        3 => "Leo"
+        4 => "Pip"
+        5 => "Iris"
+        6 => "Koi"
+        7 => "Lou"
+        8 => "Taro"
+        9 => "Sol"
+        10 => "Mika"
+        _ => "Nova"
+    }
+    "$name ${n % 1000}"
+}
+
+pub fn clip(t: str, limit: u64) -> str {
+    let clean = std.text.replace(std.text.replace(t, "\n", " "), "\r", " ")
+    if clean.len() <= limit { return clean }
+    let b: [u8] = clean
+    let end = limit
+    while end > 0 && b[end] >= 128 && b[end] < 192 { end -= 1 }
+    let prefix = std.text.from_utf8_slice(b[0..end]) ?? ""
+    "$prefix…"
+}
+
+test "limits preserve utf8" {
+    assert clip("A犬B", 2) == "A…"
+    assert clip("AB", 2) == "AB"
+}
+
+test "human classification never changes runtime status" {
+    let s = Board { selected: "device/thread" }
+    set_lane(mut s, 1)
+    set_lane(mut s, 2)
+    assert s.labels.len() == 1
+    assert s.labels[0].lane == 2
+    set_lane(mut s, 5)
+    assert s.labels.len() == 0
+    assert lane_for("failed") == 2
+    assert lane_for("interrupted") != 4
+    assert lane_for("running") == 0
+}

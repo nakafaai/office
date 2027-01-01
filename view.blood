@@ -1,0 +1,153 @@
+namespace office
+
+priv fn rgb(r: u8, g: u8, b: u8) -> ui.Color { ui.Color.srgb(r, g, b, 1.0) }
+priv fn mint() -> ui.Color { rgb(111, 240, 192) }
+priv fn ink() -> ui.Color { rgb(244, 243, 254) }
+priv fn soft() -> ui.Color { rgb(168, 179, 209) }
+priv fn base() -> ui.Color { rgb(16, 19, 34) }
+priv fn panel() -> ui.Color { rgb(30, 35, 57) }
+priv fn accent(n: u64) -> ui.Color {
+    match n {
+        0 => mint()
+        1 => rgb(201, 168, 255)
+        2 => rgb(255, 142, 135)
+        3 => rgb(246, 202, 120)
+        _ => rgb(141, 197, 250)
+    }
+}
+
+priv fn label(mut v: ui.View<Msg>, key: str, text: str, color: ui.Color, size: f32) {
+    v.text(key, text, v.style(ui.Style { color: .Some(color), font: ui.Font { size_pt: size } }))
+}
+
+priv fn tab(mut v: ui.View<Msg>, key: str, text: str, selected: bool, move event: Msg) {
+    let bg = if selected { mint() } else { rgb(41, 47, 74) }
+    let fg = if selected { base() } else { ink() }
+    let style = v.style(ui.Style { bg: .Some(bg), color: .Some(fg), radius: 5.0, pad: ui.Insets.all(8.0), hover_bg: .Some(rgb(85, 100, 145)), hover_color: .Some(ink()), font: ui.Font { size_pt: 13.0 } })
+    v.button_styled(key, text, style, move event)
+}
+
+priv fn card(mut v: ui.View<Msg>, s: Board, a: Agent, compact: bool) {
+    let id = key_of(a)
+    let selected = s.selected == id
+    let tint = accent(lane(s, a))
+    let st = v.style(ui.Style { bg: .Some(if selected { rgb(43, 58, 84) } else { panel() }), radius: 8.0, border_w: if selected { 2.0 } else { 0.0 }, border: .Some(tint), clip_children: true })
+    let width: f32 = if compact { 190.0 } else { 244.0 }
+    v.col(id, ui.Box { style: st, w: .Fixed { pt: width }, pad: ui.Insets.all(10.0), gap: 6.0 }) { mut v =>
+        v.on_click(Msg.Pick { key: id.clone() })
+        let live = running(a.status)
+        if !compact {
+            v.canvas("scene", ui.Size { w: 224.0, h: 112.0 }) { mut c, _ =>
+                workstation(mut c, seed_for(a.id), live, s.phase)
+            }
+        }
+        v.row("identity", ui.Box { align: .Center, gap: 6.0 }) { mut v =>
+            label(mut v, "name", short_name(a), ink(), 14.0)
+            v.spacer("space", .Fill, .Hug)
+            label(mut v, "status", a.status, accent(lane_for(a.status)), 11.0)
+        }
+        label(mut v, "title", clip(a.title, if compact { 20 } else { 29 }), ink(), 13.0)
+        label(mut v, "machine", "${a.machine}  /  ${a.provider}", soft(), 12.0)
+        if !compact { label(mut v, "lane", lane_title(lane(s, a)), tint, 11.0) }
+    }
+}
+
+priv fn floor_view(mut v: ui.View<Msg>, s: Board, shown: Vec<u64>) {
+    let width = v.width()
+    let columns: u64 = if width >= 1274.0 { 4 } else if width >= 1020.0 { 3 } else if width >= 770.0 { 2 } else { 1 }
+    v.scroll("desks", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        for row in 0..((shown.len() + columns - 1) / columns) {
+            v.row("row-$row", ui.Box { gap: 10.0 }) { mut v =>
+                for col in 0..columns {
+                    let i = row * columns + col
+                    if i < shown.len() { card(mut v, s, s.agents[shown[i]], false) }
+                }
+            }
+        }
+    }
+}
+
+priv fn board_view(mut v: ui.View<Msg>, s: Board, shown: Vec<u64>) {
+    v.row("board", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        for n in 0..5 {
+            v.col("lane-$n", ui.Box { w: .Fixed { pt: 190.0 }, h: .Fill, gap: 12.0 }) { mut v =>
+                let count: u64 = 0
+                for i in shown { if lane(s, s.agents[i]) == n { count += 1 } }
+                label(mut v, "head", "${lane_title(n)}   $count", accent(n), 15.0)
+                v.scroll("cards", ui.Box { h: .Fill, gap: 8.0 }) { mut v =>
+                    for i in shown {
+                        let a = s.agents[i]
+                        if lane(s, a) == n { card(mut v, s, a, true) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn inspect(mut v: ui.View<Msg>, s: Board) {
+    let st = v.style(ui.Style { bg: .Some(panel()), radius: 9.0, clip_children: true })
+    v.scroll("info", ui.Box { w: .Fixed { pt: 216.0 }, h: .Fill, style: st, pad: ui.Insets.all(14.0), gap: 10.0 }) { mut v =>
+        label(mut v, "title", "THREAD", mint(), 12.0)
+        let found = false
+        for a in s.agents {
+            if key_of(a) == s.selected {
+                found = true
+                label(mut v, "name", short_name(a), ink(), 20.0)
+                label(mut v, "host", "${a.machine}   /   ${a.provider}", soft(), 13.0)
+                label(mut v, "role", if a.parent == "" { "Main thread" } else { "Subagent" }, soft(), 12.0)
+                label(mut v, "model", clip(a.model, 25), ink(), 12.0)
+                label(mut v, "project", clip(a.project, 24), soft(), 13.0)
+                label(mut v, "work", a.title, ink(), 14.0)
+                label(mut v, "live", "Run   /   ${a.status}", accent(lane_for(a.status)), 13.0)
+                label(mut v, "last", clip(a.updated, 19), soft(), 11.0)
+                tab(mut v, "link", "Open in T3  >", true, .Open)
+                label(mut v, "move", "BOARD STATUS", mint(), 11.0)
+                for n in 0..5 { tab(mut v, "to-$n", lane_title(n), lane(s, a) == n, .Move { n }) }
+                tab(mut v, "auto", "Follow run status", false, .Move { n: 5 })
+                label(mut v, "note", s.notice, soft(), 12.0)
+            }
+        }
+        if !found {
+            label(mut v, "empty", "Select a desk or card", ink(), 15.0)
+            label(mut v, "hint", "View its task, open T3", soft(), 13.0)
+            label(mut v, "hint2", "or change board status.", soft(), 13.0)
+        }
+    }
+}
+
+pub fn draw(_window: u64, s: Board, mut v: ui.View<Msg>) {
+    let shown: Vec<u64> = []
+    let active: u64 = 0
+    for i in 0..s.agents.len() {
+        if visible(s, s.agents[i]) {
+            shown.push(i)
+            if running(s.agents[i].status) { active += 1 }
+        }
+    }
+    v.col("office", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(base()) }), gap: 16.0, pad: ui.Insets.all(18.0) }) { mut v =>
+        v.row("top", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            label(mut v, "brand", "OFFICE", mint(), 24.0)
+            label(mut v, "divider", "   /   ", soft(), 20.0)
+            tab(mut v, "floor", "Office", s.mode == 0, .Mode { n: 0 })
+            tab(mut v, "lanes", "Kanban", s.mode == 1, .Mode { n: 1 })
+            v.spacer("space", .Fill, .Hug)
+            label(mut v, "counts", "$active active   /   ${shown.len()} threads    ", ink(), 14.0)
+            tab(mut v, "sync", "Refresh", false, .Refresh)
+        }
+        v.row("filters", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            for n in 0..4 {
+                let name = match n { 0 => "All", 1 => "Working", 2 => "PC", _ => "Mac" }
+                tab(mut v, "filter-$n", name, s.filter == n, .Filter { n })
+            }
+            v.spacer("gap", .Fill, .Hug)
+            label(mut v, "feed", if s.offline { "T3 data unavailable  /  last view" } else { "T3 Code   /   Unsettled threads" }, if s.offline { accent(2) } else { soft() }, 13.0)
+        }
+        v.row("content", ui.Box { h: .Fill, gap: 16.0 }) { mut v =>
+            if shown.len() == 0 {
+                v.col("none", ui.Box { h: .Fill }) { mut v => label(mut v, "info", "No threads in this view", ink(), 18.0) }
+            } else if s.mode == 0 { floor_view(mut v, s, shown) } else { board_view(mut v, s, shown) }
+            inspect(mut v, s)
+        }
+    }
+}

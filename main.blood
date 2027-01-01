@@ -1,0 +1,123 @@
+namespace office
+
+@derive(std.Json)
+pub struct Snapshot { time: i64, agents: Vec<Agent> }
+
+pub enum Msg {
+    Tick, Refresh, Pick { key: str }, Filter { n: u64 }, Mode { n: u64 }, Move { n: u64 }, Open, Quit
+}
+
+priv fn board_file() -> str needs { std.sys.Env } { std.path.join(home(), ".office-labels.json") }
+priv fn peer_file() -> str needs { std.sys.Env } { std.path.join(home(), ".office-peer.json") }
+
+priv fn refresh(mut s: Board) needs { Reader, std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    let .Some(rows) = read_agents() else { s.offline = true; return }
+    s.offline = false
+    s.agents = move rows
+    let raw = std.sys.Fs.read_text(peer_file()) ?? ""
+    let .Ok(peer) = try std.json.decode<Snapshot>(raw) else { return }
+    let now = std.time.wall_ns()
+    if peer.time < now - 45000000000 || peer.time > now + 5000000000 { return }
+    for a in peer.agents {
+        if s.agents.len() == 0 || a.env != s.agents[0].env { s.agents.push(a.clone()) }
+    }
+}
+
+priv fn safe_link(value: str) -> bool {
+    if value.len() == 0 || value.len() > 1024 { return false }
+    let b: [u8] = value
+    for ch in b {
+        if !((ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 45 || ch == 95 || ch == 58 || ch == 37 || ch == 46) { return false }
+    }
+    true
+}
+
+priv fn open_agent(a: Agent) -> bool needs { std.sys.Process } {
+    if !safe_link(a.env) || !safe_link(a.id) { return false }
+    let mac = std.os.macos()
+    let cmd = std.sys.command(if mac { "/usr/bin/open" } else { "C:\\Windows\\explorer.exe" })
+    let segment = std.text.replace(std.text.replace(a.id, "%", "%25"), ":", "%3A")
+    std.sys.arg(mut cmd, "https://app.t3.codes/threads/${a.env}/$segment")
+    cmd.timeout_ns = 4000000000
+    let result: Option<std.sys.Output> = try std.sys.Process.run(cmd)
+    if result is .None { return false }
+    true
+}
+
+priv fn update(mut s: Board, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Reader, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.os.Libc } {
+    match move msg {
+        .Tick => { s.phase = (s.phase + 1) % 8; if s.phase == 0 { refresh(mut s) } }
+        .Refresh => refresh(mut s)
+        .Mode { n } => s.mode = n
+        .Filter { n } => s.filter = n
+        .Pick { key } => { s.selected = move key; s.notice = "" }
+        .Move { n } => {
+            let previous = s.labels.clone()
+            set_lane(mut s, n)
+            std.os.replace_file(board_file(), std.json.encode(s.labels), .RenameOnly) catch {
+                std.os.Errno { .. } => { s.labels = move previous; s.notice = "Could not save"; return }
+            }
+            s.notice = "Saved on this device"
+        }
+        .Open => {
+            for a in s.agents {
+                if key_of(a) == s.selected {
+                    s.notice = if open_agent(a) { "Sent to T3 Code" } else { "Check T3 link handler" }
+                    return
+                }
+            }
+        }
+        .Quit => cmds.quit()
+    }
+}
+
+priv fn windows(_s: Board, mut sh: ui.app.Shell<u64, Msg>) {
+    sh.window(1, "Office", 1280.0, 808.0)
+    sh.on_close(.Quit)
+    sh.every("sync", std.time.millis(450), .Tick)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        provide { Reader, ui.WindowHost, std.os.Libc } {
+            let args = std.os.args()
+            let s = Board {}
+            if args.len() == 3 && (args[0] == "--sync" || args[0] == "--watch") {
+                loop {
+                    let ok = exchange(args[1], args[2])
+                    if args[0] == "--sync" { return if ok { 0 } else { 6 } }
+                    std.time.sleep(std.time.seconds(if ok { 12 } else { 30 }))
+                }
+            }
+            if args.len() > 0 && args[0] == "--exchange" {
+                let .Ok(bytes) = try std.sys.Stdio.read_all_bytes(4194304) else { return 3 }
+                let .Ok(peer) = try std.json.decode_bytes<Snapshot>(bytes) else { return 4 }
+                let .Ok(_) = try std.os.replace_file(peer_file(), std.json.encode(peer), .RenameOnly) else { return 5 }
+
+            }
+            if args.len() > 0 && (args[0] == "--snapshot" || args[0] == "--exchange") {
+                let .Some(rows) = read_agents() else { return 2 }
+                let .Ok(_) = try std.sys.Stdio.write_out(std.json.encode(Snapshot { time: std.time.wall_ns(), agents: move rows })) else { return 3 }
+                return 0
+            }
+            refresh(mut s)
+            if args.len() > 0 && args[0] == "--check" {
+                if s.offline { return 2 }
+                let .Ok(_) = try std.sys.Stdio.write_out("${s.agents.len()} threads\n") else { return 3 }
+                return 0
+            }
+            s.labels = std.json.decode<Vec<Label>>(std.sys.Fs.read_text(board_file()) ?? "[]") ?? []
+            let r = ui.app.Runner.open<u64, Msg>()
+            defer r.close()
+            while r.next(mut s, windows, draw, { mut state, move msg, mut cmds => update(mut state, move msg, mut cmds) }) {}
+            if r.open_error_count() > 0 { return 2 }
+            0
+        }
+    }
+}
+
+test "links only accept thread identifiers" {
+    assert safe_link("mcp:launch:0b2")
+    assert !safe_link("x /evil")
+    assert !safe_link("https://example.org")
+}
