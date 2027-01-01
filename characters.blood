@@ -1,0 +1,154 @@
+namespace office
+
+// Little night-shift companions. The silhouette, mask and working tool are
+// separate so two coats can share the same rig without losing their expression.
+priv const INK: u32 = 0x412d3c
+priv const MILK: u32 = 0xfff0cc
+
+priv fn coat(k:u64) -> (u32,u32) {
+    match k {
+        0 => (0xfff1de,0xff94a0)
+        1 => (0xff974d,0xbd503a)
+        2 => (0xffdd59,0xff8938)
+        3 => (0xb38670,0x6d4560)
+        4 => (0x584c73,0x302b4c)
+        5 => (0xfa635a,0xb52f58)
+        6 => (0xfff4df,0x49394c)
+        7 => (0x9bd871,0x468d5a)
+        8 => (0xabb9cb,0x5b5377)
+        9 => (0xcb8354,0x874432)
+        10 => (0xffb7c8,0xe4568c)
+        11 => (0x90c8dc,0x5184b0)
+        12 => (0x4c638a,0x283556)
+        13 => (0xf9d29b,0x935141)
+        14 => (0xbd91ed,0x8752ac)
+        _ => (0xffebbe,0xec874d)
+    }
+}
+
+priv fn ears(mut c:ui.canvas.Ctx, p:Stamp, k:u64, fur:u32, trim:u32) {
+    for side in 0..2 {
+        let x=8.0+side.to_f32()*12.0
+        if k==0 {
+            p.soft(mut c,x,-1.0,6.0,11.0,INK)
+            p.soft(mut c,x+1.0,0.0,4.0,10.0,fur)
+            p.put(mut c,x+2.0,1.0,2.0,6.0,trim)
+        } else if k==1 || k==4 || k==15 || k==3 {
+            p.put(mut c,x,1.0,5.0,9.0,INK)
+            p.put(mut c,x-1.0,3.0,7.0,7.0,INK)
+            p.put(mut c,x+1.0,2.0,3.0,6.0,fur)
+            p.put(mut c,x,4.0,5.0,4.0,fur)
+            p.put(mut c,x+1.0,4.0,3.0,3.0,if k==4 { 0xff94b9 } else { trim })
+        } else if k==6 || k==9 || k==8 || k==7 {
+            p.soft(mut c,x-1.0,2.0,7.0,8.0,INK)
+            p.soft(mut c,x,3.0,5.0,6.0,if k==6 { trim } else { fur })
+            p.put(mut c,x+1.0,4.0,3.0,3.0,trim)
+        } else if k==11 || k==13 {
+            let outer=3.0+side.to_f32()*20.0
+            p.soft(mut c,outer,5.0,8.0,12.0,INK)
+            p.soft(mut c,outer+1.0,6.0,6.0,10.0,trim)
+            p.put(mut c,outer+2.0,7.0,4.0,3.0,if k==11 { 0xffa4ac } else { 0xb4784f })
+        } else if k==10 {
+            let fin=2.0+side.to_f32()*23.0
+            for i in 0..3 {
+                p.soft(mut c,fin,4.0+i.to_f32()*4.0,7.0,4.0,INK)
+                p.put(mut c,fin+1.0,5.0+i.to_f32()*4.0,5.0,2.0,trim)
+            }
+        } else if k==14 {
+            p.put(mut c,x+2.0,1.0,1.0,6.0,INK)
+            p.soft(mut c,x,0.0,5.0,4.0,INK)
+            p.put(mut c,x+1.0,1.0,3.0,2.0,0xffe969)
+        }
+    }
+}
+
+priv fn portrait(mut c:ui.canvas.Ctx,p:Stamp,k:u64,phase:u64) {
+    let (fur,trim)=coat(k)
+    ears(mut c,p,k,fur,trim)
+    p.soft(mut c,7.0,5.0,20.0,14.0,INK)
+    p.put(mut c,10.0,4.0,14.0,16.0,INK)
+    p.soft(mut c,8.0,6.0,18.0,12.0,fur)
+    p.put(mut c,11.0,5.0,12.0,14.0,fur)
+    p.put(mut c,10.0,17.0,14.0,1.0,trim)
+    p.put(mut c,12.0,18.0,10.0,1.0,trim)
+    if k==5 {
+        p.soft(mut c,5.0,2.0,24.0,9.0,INK)
+        p.put(mut c,10.0,0.0,14.0,7.0,INK)
+        p.soft(mut c,6.0,3.0,22.0,7.0,fur)
+        p.put(mut c,11.0,1.0,12.0,6.0,fur)
+        p.put(mut c,13.0,2.0,5.0,4.0,MILK)
+        p.put(mut c,22.0,4.0,3.0,3.0,MILK)
+        p.put(mut c,8.0,6.0,3.0,2.0,MILK)
+        p.put(mut c,8.0,11.0,18.0,6.0,MILK)
+    } else if k==2 || k==12 {
+        p.put(mut c,15.0,1.0,3.0,6.0,trim)
+        p.put(mut c,18.0,2.0,3.0,3.0,trim)
+    } else if k==15 {
+        p.put(mut c,8.0,6.0,7.0,5.0,trim)
+        p.put(mut c,19.0,5.0,4.0,4.0,0x655466)
+    } else if k==4 || k==8 {
+        for j in 0..3 { p.put(mut c,13.0+j.to_f32()*3.0,5.0,2.0,3.0,trim) }
+    }
+    for i in 0..2 {
+        let x=11.0+i.to_f32()*9.0
+        if k==3 || k==12 || k==1 { p.soft(mut c,x-2.0,9.0,8.0,8.0,MILK) }
+        if k==6 || k==8 || (k==13 && i==0) { p.soft(mut c,x-2.0,8.0,7.0,8.0,trim) }
+        if k==4 || k==6 || k==8 { p.put(mut c,x-1.0,10.0,5.0,4.0,0xffdf83) }
+        if (phase+k)%16==0 {
+            p.put(mut c,x,12.0,3.0,1.0,INK)
+        } else {
+            p.put(mut c,x,10.0,3.0,4.0,0x302539)
+            p.put(mut c,x,10.0,1.0,1.0,0xffffff)
+            p.put(mut c,x+2.0,13.0,1.0,1.0,0x877589)
+        }
+        p.put(mut c,9.0+i.to_f32()*13.0,14.0,3.0,1.0,0xf78585)
+    }
+    if k==2 || k==3 || k==12 {
+        p.soft(mut c,14.0,13.0,6.0,3.0,0xf59337)
+        p.put(mut c,15.0,13.0,4.0,1.0,0xffbf4f)
+    } else if k==11 {
+        p.put(mut c,15.0,13.0,4.0,6.0,trim)
+        p.put(mut c,16.0,13.0,3.0,4.0,fur)
+        p.put(mut c,18.0,17.0,3.0,2.0,trim)
+    } else {
+        if k==9 || k==13 || k==1 { p.soft(mut c,13.0,12.0,8.0,5.0,MILK) }
+        p.put(mut c,16.0,13.0,2.0,2.0,INK)
+        p.put(mut c,15.0,15.0,4.0,1.0,INK)
+        p.put(mut c,16.0,16.0,2.0,1.0,0xf18287)
+    }
+}
+
+pub fn friend(mut c:ui.canvas.Ctx,p:Stamp,id:u64,active:bool,phase:u64) {
+    let k=id%16
+    let tone=match id/16 { 0=>0x4d9e91u32,1=>0x8677ccu32,2=>0xdf6e69u32,_=>0x5684b9u32 }
+    p.soft(mut c,2.0,23.0,30.0,7.0,0x9c5e46)
+    p.soft(mut c,7.0,15.0,20.0,10.0,INK)
+    p.soft(mut c,8.0,16.0,18.0,8.0,tone)
+    portrait(mut c,p,k,phase)
+    p.soft(mut c,0.0,22.0,34.0,7.0,INK)
+    p.put(mut c,2.0,23.0,30.0,5.0,0x935741)
+    p.put(mut c,1.0,23.0,32.0,3.0,0xe49c59)
+    p.put(mut c,1.0,23.0,32.0,1.0,0xffcb76)
+    p.put(mut c,5.0,27.0,4.0,1.0,0xb96c47)
+    p.put(mut c,25.0,27.0,4.0,1.0,0xb96c47)
+    p.soft(mut c,10.0,19.0,14.0,8.0,INK)
+    p.put(mut c,11.0,20.0,12.0,6.0,tone)
+    p.put(mut c,11.0,20.0,12.0,1.0,0xa4d9d4)
+    p.put(mut c,15.0,23.0,4.0,1.0,MILK)
+    p.put(mut c,16.0,22.0,2.0,3.0,MILK)
+    for i in 0..2 {
+        let y=if active && (phase+i)%2==0 { 20.0 } else { 21.0 }
+        p.soft(mut c,6.0+i.to_f32()*17.0,y,5.0,4.0,INK)
+        p.put(mut c,7.0+i.to_f32()*17.0,y+1.0,3.0,2.0,MILK)
+    }
+    if id/16==0 || id/16==2 {
+        p.put(mut c,27.0,21.0,5.0,4.0,INK)
+        p.put(mut c,28.0,21.0,3.0,3.0,0xffdac0)
+        p.put(mut c,28.0,21.0,3.0,1.0,0x904938)
+        if active { p.put(mut c,28.0+(phase%2).to_f32(),18.0,1.0,2.0,MILK) }
+    } else {
+        p.put(mut c,1.0,21.0,5.0,3.0,INK)
+        p.put(mut c,2.0,21.0,4.0,1.0,0xffb686)
+        p.put(mut c,2.0,23.0,3.0,1.0,0x69d5ae)
+    }
+}

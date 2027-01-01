@@ -1,589 +1,110 @@
 namespace office
 
-/// Paints one 224 x 112 logical-point pixel-art office workstation tile:
-/// a midnight studio with a city window, warm desk, glowing monitor, potted plant,
-/// mug, and a seed-varied human avatar who types while `active` and `phase` alternate.
-pub fn workstation(mut c: ui.canvas.Ctx, seed: u64, active: bool, phase: u64) {
-    let frame: u64 = phase % 2u64
-    pixel_backdrop(mut c)
-    pixel_rug(mut c)
-    pixel_window(mut c)
-    pixel_string_lights(mut c)
-    pixel_desk(mut c)
-    pixel_books(mut c)
-    pixel_gear(mut c, active, frame)
-    pixel_plant(mut c)
-    pixel_avatar(mut c, seed, active)
-    pixel_keyboard(mut c, active, frame)
-    pixel_hands(mut c, seed, active, frame)
-    pixel_mug(mut c, active, frame)
-    pixel_motes(mut c, active, frame)
+pub fn tile(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, color: u32) {
+    let line = ui.canvas.StrokeStyle { width: h, ink: ui.Color.from_rgb(color, 1.0) }
+    c.line(ui.canvas.Pt.new(x, y + h * 0.5), ui.canvas.Pt.new(x + w, y + h * 0.5), line)
 }
 
-/// One axis-aligned filled rectangle. ui.canvas 0.0.26 exposes butt-capped strokes rather than a
-/// quad or rect verb, so a zero-rise horizontal stroke with thickness `h` is an exact pixel rect.
-priv fn pixel_rect(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, rgb: u32, a: f32) {
-    let ink = ui.Color.from_rgb(rgb, a)
-    let style = ui.canvas.StrokeStyle { width: h, ink }
-    let cy: f32 = y + h * 0.5
-    c.line(ui.canvas.Pt.new(x, cy), ui.canvas.Pt.new(x + w, cy), style)
-}
-
-priv fn pixel_solid(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, rgb: u32) {
-    pixel_rect(mut c, x, y, w, h, rgb, 1.0)
-}
-
-priv fn pixel_backdrop(mut c: ui.canvas.Ctx) {
-    pixel_solid(mut c, 0.0, 0.0, 224.0, 78.0, 0x141129u32)
-    pixel_solid(mut c, 0.0, 0.0, 224.0, 12.0, 0x0e0c21u32)
-    pixel_solid(mut c, 0.0, 12.0, 224.0, 20.0, 0x111026u32)
-    pixel_solid(mut c, 0.0, 58.0, 224.0, 8.0, 0x191433u32)
-
-    pixel_rect(mut c, 58.0, 22.0, 72.0, 54.0, 0x4fd3ffu32, 0.05)
-    pixel_rect(mut c, 66.0, 30.0, 56.0, 46.0, 0x4fd3ffu32, 0.06)
-    pixel_rect(mut c, 74.0, 38.0, 40.0, 38.0, 0x4fd3ffu32, 0.06)
-
-    pixel_solid(mut c, 0.0, 66.0, 224.0, 2.0, 0x2a2152u32)
-    pixel_solid(mut c, 0.0, 68.0, 224.0, 1.0, 0x493a7eu32)
-    pixel_solid(mut c, 0.0, 72.0, 224.0, 6.0, 0x231b44u32)
-    pixel_solid(mut c, 0.0, 72.0, 224.0, 1.0, 0x4b3c80u32)
-    pixel_solid(mut c, 0.0, 77.0, 224.0, 1.0, 0x0c0a1du32)
-
-    pixel_solid(mut c, 0.0, 78.0, 224.0, 34.0, 0x161228u32)
-    pixel_solid(mut c, 0.0, 78.0, 224.0, 8.0, 0x1e1938u32)
-    pixel_solid(mut c, 0.0, 96.0, 224.0, 16.0, 0x131024u32)
-    pixel_rect(mut c, 0.0, 85.0, 224.0, 1.0, 0x2a2148u32, 0.8)
-    pixel_rect(mut c, 0.0, 92.0, 224.0, 1.0, 0x0f0c20u32, 0.7)
-    pixel_rect(mut c, 0.0, 101.0, 224.0, 1.0, 0x211a3cu32, 0.9)
-    pixel_rect(mut c, 152.0, 86.0, 1.0, 6.0, 0x0f0c20u32, 0.6)
-    pixel_rect(mut c, 86.0, 93.0, 1.0, 8.0, 0x0f0c20u32, 0.6)
-}
-
-priv fn pixel_rug(mut c: ui.canvas.Ctx) {
-    pixel_rect(mut c, 26.0, 89.0, 172.0, 19.0, 0x0c091cu32, 0.65)
-    pixel_solid(mut c, 38.0, 88.0, 148.0, 2.0, 0x502c63u32)
-    pixel_solid(mut c, 26.0, 90.0, 172.0, 15.0, 0x502c63u32)
-    pixel_solid(mut c, 38.0, 105.0, 148.0, 3.0, 0x502c63u32)
-    pixel_solid(mut c, 34.0, 91.0, 156.0, 13.0, 0x633574u32)
-    pixel_solid(mut c, 34.0, 91.0, 156.0, 1.0, 0xa95c8au32)
-    pixel_rect(mut c, 62.0, 96.0, 100.0, 4.0, 0x368795u32, 0.85)
-    pixel_solid(mut c, 104.0, 93.0, 16.0, 10.0, 0xe3a25fu32)
-    pixel_solid(mut c, 108.0, 95.0, 8.0, 6.0, 0x7a3f66u32)
-}
-
-priv fn pixel_window(mut c: ui.canvas.Ctx) {
-    // Curtain rod and window casing.
-    pixel_solid(mut c, 8.0, 5.0, 82.0, 2.0, 0x8f5d5cu32)
-    pixel_solid(mut c, 8.0, 5.0, 82.0, 1.0, 0xc8916au32)
-    pixel_solid(mut c, 15.0, 8.0, 66.0, 45.0, 0x090817u32)
-    pixel_solid(mut c, 16.0, 9.0, 64.0, 43.0, 0x32295fu32)
-    pixel_solid(mut c, 16.0, 9.0, 64.0, 2.0, 0x5d4e9cu32)
-    pixel_solid(mut c, 18.0, 11.0, 60.0, 39.0, 0x151233u32)
-
-    // Night sky bands.
-    pixel_solid(mut c, 19.0, 12.0, 58.0, 9.0, 0x111846u32)
-    pixel_solid(mut c, 19.0, 21.0, 58.0, 11.0, 0x19225eu32)
-    pixel_solid(mut c, 19.0, 32.0, 58.0, 10.0, 0x2c2a75u32)
-    pixel_solid(mut c, 19.0, 42.0, 58.0, 7.0, 0x553a82u32)
-
-    // Moon disc.
-    pixel_solid(mut c, 66.0, 15.0, 6.0, 2.0, 0xffe7adu32)
-    pixel_solid(mut c, 64.0, 17.0, 10.0, 6.0, 0xffe7adu32)
-    pixel_solid(mut c, 65.0, 23.0, 8.0, 2.0, 0xffe7adu32)
-
-    // Stars: one four-point sparkle and scattered bright pixels.
-    pixel_solid(mut c, 30.0, 15.0, 1.0, 7.0, 0xfff4c9u32)
-    pixel_solid(mut c, 27.0, 18.0, 7.0, 1.0, 0xfff4c9u32)
-    pixel_solid(mut c, 29.0, 17.0, 3.0, 3.0, 0xfff4c9u32)
-    pixel_solid(mut c, 24.0, 24.0, 2.0, 2.0, 0xffe9b0u32)
-    pixel_solid(mut c, 40.0, 15.0, 1.0, 1.0, 0xcfe2ffu32)
-    pixel_solid(mut c, 56.0, 15.0, 1.0, 1.0, 0xcfe2ffu32)
-    pixel_solid(mut c, 38.0, 34.0, 1.0, 1.0, 0xffe9b0u32)
-    pixel_solid(mut c, 72.0, 32.0, 2.0, 2.0, 0xffe9b0u32)
-
-    // Distant skyline.
-    pixel_solid(mut c, 20.0, 36.0, 8.0, 13.0, 0x2c2a6eu32)
-    pixel_solid(mut c, 30.0, 32.0, 7.0, 17.0, 0x383484u32)
-    pixel_solid(mut c, 33.0, 29.0, 1.0, 3.0, 0x383484u32)
-    pixel_solid(mut c, 40.0, 37.0, 9.0, 12.0, 0x2c2a6eu32)
-    pixel_solid(mut c, 51.0, 34.0, 8.0, 15.0, 0x3c3688u32)
-    pixel_solid(mut c, 61.0, 36.0, 7.0, 13.0, 0x322f78u32)
-    pixel_solid(mut c, 70.0, 33.0, 7.0, 16.0, 0x3e3888u32)
-
-    // Near skyline.
-    pixel_solid(mut c, 19.0, 41.0, 9.0, 8.0, 0x11163eu32)
-    pixel_solid(mut c, 28.0, 39.0, 7.0, 10.0, 0x171c4au32)
-    pixel_solid(mut c, 36.0, 43.0, 9.0, 6.0, 0x0f1336u32)
-    pixel_solid(mut c, 46.0, 40.0, 8.0, 9.0, 0x151a45u32)
-    pixel_solid(mut c, 48.0, 38.0, 4.0, 2.0, 0x151a45u32)
-    pixel_solid(mut c, 55.0, 42.0, 9.0, 7.0, 0x0f1438u32)
-    pixel_solid(mut c, 65.0, 40.0, 8.0, 9.0, 0x141a44u32)
-    pixel_solid(mut c, 73.0, 44.0, 4.0, 5.0, 0x11163eu32)
-
-    // Lit windows and rooftop beacon.
-    pixel_solid(mut c, 21.0, 43.0, 1.0, 2.0, 0xffc56au32)
-    pixel_solid(mut c, 24.0, 46.0, 1.0, 1.0, 0x78e4ffu32)
-    pixel_solid(mut c, 29.0, 41.0, 1.0, 2.0, 0xffc56au32)
-    pixel_solid(mut c, 30.0, 47.0, 1.0, 1.0, 0xff7fa8u32)
-    pixel_solid(mut c, 47.0, 42.0, 1.0, 2.0, 0x78e4ffu32)
-    pixel_solid(mut c, 50.0, 45.0, 1.0, 2.0, 0xffc56au32)
-    pixel_solid(mut c, 58.0, 44.0, 1.0, 2.0, 0xffc56au32)
-    pixel_solid(mut c, 67.0, 42.0, 1.0, 2.0, 0xff7fa8u32)
-    pixel_solid(mut c, 70.0, 45.0, 1.0, 2.0, 0xffc56au32)
-    pixel_solid(mut c, 33.0, 28.0, 1.0, 1.0, 0xff5c7au32)
-
-    // Mullions and sill.
-    pixel_solid(mut c, 47.0, 12.0, 2.0, 37.0, 0x2e265bu32)
-    pixel_solid(mut c, 19.0, 29.0, 58.0, 2.0, 0x2e265bu32)
-    pixel_solid(mut c, 12.0, 52.0, 72.0, 3.0, 0x5b4b96u32)
-    pixel_solid(mut c, 12.0, 52.0, 72.0, 1.0, 0x8e7cc7u32)
-
-    // Plum curtains framing the glass.
-    pixel_solid(mut c, 9.0, 7.0, 9.0, 44.0, 0x3d2358u32)
-    pixel_solid(mut c, 11.0, 8.0, 2.0, 42.0, 0x5a347au32)
-    pixel_solid(mut c, 78.0, 7.0, 9.0, 44.0, 0x3d2358u32)
-    pixel_solid(mut c, 82.0, 8.0, 2.0, 42.0, 0x5a347au32)
-}
-
-priv fn pixel_bulb(mut c: ui.canvas.Ctx, x: f32, y: f32, rgb: u32) {
-    pixel_solid(mut c, x, y, 2.0, 3.0, rgb)
-    pixel_rect(mut c, x, y, 1.0, 2.0, 0xfff4d6u32, 0.7)
-}
-
-priv fn pixel_string_lights(mut c: ui.canvas.Ctx) {
-    pixel_solid(mut c, 96.0, 7.0, 30.0, 1.0, 0x2b2448u32)
-    pixel_solid(mut c, 126.0, 8.0, 34.0, 1.0, 0x2b2448u32)
-    pixel_solid(mut c, 160.0, 9.0, 36.0, 1.0, 0x2b2448u32)
-    pixel_solid(mut c, 196.0, 8.0, 18.0, 1.0, 0x2b2448u32)
-    pixel_bulb(mut c, 108.0, 9.0, 0xffd166u32)
-    pixel_bulb(mut c, 138.0, 10.0, 0x6fe7ffu32)
-    pixel_bulb(mut c, 170.0, 11.0, 0xff8fb8u32)
-    pixel_bulb(mut c, 202.0, 10.0, 0xffd166u32)
-}
-
-priv fn pixel_desk(mut c: ui.canvas.Ctx) {
-    pixel_solid(mut c, 24.0, 70.0, 176.0, 2.0, 0xb36c87u32)
-    pixel_solid(mut c, 22.0, 72.0, 180.0, 4.0, 0x8b4e6bu32)
-    pixel_solid(mut c, 22.0, 76.0, 180.0, 2.0, 0x492b49u32)
-    pixel_solid(mut c, 26.0, 78.0, 172.0, 1.0, 0x5a365cu32)
-    pixel_solid(mut c, 26.0, 79.0, 172.0, 2.0, 0x2d1c3bu32)
-    pixel_solid(mut c, 28.0, 81.0, 7.0, 23.0, 0x281937u32)
-    pixel_solid(mut c, 28.0, 81.0, 2.0, 23.0, 0x664068u32)
-    pixel_solid(mut c, 189.0, 81.0, 7.0, 23.0, 0x281937u32)
-    pixel_solid(mut c, 189.0, 81.0, 2.0, 23.0, 0x664068u32)
-
-    // Monitor spill and warm plant bounce on the desktop.
-    pixel_rect(mut c, 54.0, 72.0, 58.0, 2.0, 0x5fe2ffu32, 0.22)
-    pixel_rect(mut c, 54.0, 74.0, 50.0, 2.0, 0x5fe2ffu32, 0.10)
-    pixel_rect(mut c, 152.0, 72.0, 30.0, 1.0, 0xffc575u32, 0.20)
-}
-
-priv fn pixel_books(mut c: ui.canvas.Ctx) {
-    pixel_solid(mut c, 26.0, 69.0, 22.0, 3.0, 0x4c5faeu32)
-    pixel_solid(mut c, 29.0, 69.0, 2.0, 3.0, 0xffd166u32)
-    pixel_solid(mut c, 29.0, 66.0, 20.0, 3.0, 0xb05275u32)
-    pixel_solid(mut c, 31.0, 63.0, 17.0, 3.0, 0x3f8f8au32)
-    pixel_solid(mut c, 34.0, 63.0, 2.0, 5.0, 0xffd166u32)
-}
-
-priv fn pixel_cursor(mut c: ui.canvas.Ctx, active: bool, frame: u64) {
-    if active && frame == 1u64 {
-        pixel_solid(mut c, 93.0, 51.0, 2.0, 2.0, 0xfff4c9u32)
-    } else {
-        pixel_solid(mut c, 93.0, 48.0, 2.0, 2.0, 0xfff4c9u32)
+priv fn pine(mut c: ui.canvas.Ctx, x: f32, y: f32, u: f32, shade: bool) {
+    tile(mut c,x+2.0*u,y+12.0*u,12.0*u,3.0*u,0x34604c)
+    tile(mut c,x+6.0*u,y+9.0*u,4.0*u,6.0*u,0x674433)
+    for j in 0..3 {
+        let f = j.to_f32()
+        let left = x + (1.0 + f * 2.0) * u
+        let top = y + (8.0 - f * 4.0) * u
+        let w = (14.0 - f * 4.0)*u
+        tile(mut c,left,top,w,4.0*u,0x285846)
+        tile(mut c,left+u,top-u,w-2.0*u,4.0*u,if shade { 0x38856a } else { 0x559952 })
+        tile(mut c,left+2.0*u,top-u,2.0*u,u,if shade { 0x78b78a } else { 0xa2cb63 })
     }
 }
 
-priv fn pixel_gear(mut c: ui.canvas.Ctx, active: bool, frame: u64) {
-    // Monitor stand and body.
-    pixel_solid(mut c, 78.0, 67.0, 20.0, 3.0, 0x28233fu32)
-    pixel_solid(mut c, 78.0, 67.0, 20.0, 1.0, 0x4e4673u32)
-    pixel_solid(mut c, 85.0, 59.0, 6.0, 8.0, 0x2c2847u32)
-    pixel_solid(mut c, 85.0, 59.0, 2.0, 8.0, 0x534b7eu32)
-    pixel_solid(mut c, 62.0, 31.0, 48.0, 30.0, 0x15122au32)
-    pixel_solid(mut c, 62.0, 31.0, 48.0, 2.0, 0x423c6du32)
-    pixel_solid(mut c, 62.0, 31.0, 2.0, 30.0, 0x302b55u32)
-
-    // Screen glass and editor chrome.
-    pixel_solid(mut c, 66.0, 35.0, 40.0, 21.0, 0x0b1535u32)
-    pixel_solid(mut c, 66.0, 35.0, 40.0, 3.0, 0x1b2b54u32)
-    pixel_solid(mut c, 68.0, 36.0, 1.0, 1.0, 0xff7fb2u32)
-    pixel_solid(mut c, 70.0, 36.0, 1.0, 1.0, 0xffd166u32)
-    pixel_solid(mut c, 72.0, 36.0, 1.0, 1.0, 0x7cf0c4u32)
-    pixel_solid(mut c, 66.0, 38.0, 8.0, 18.0, 0x101c3eu32)
-    pixel_rect(mut c, 67.0, 40.0, 6.0, 2.0, 0x3fc6e8u32, 0.85)
-    pixel_solid(mut c, 67.0, 44.0, 5.0, 1.0, 0x3b5484u32)
-    pixel_solid(mut c, 67.0, 47.0, 4.0, 1.0, 0x3b5484u32)
-
-    // Four rows of chunky code.
-    pixel_solid(mut c, 76.0, 39.0, 4.0, 2.0, 0xff7fb2u32)
-    pixel_solid(mut c, 81.0, 39.0, 9.0, 2.0, 0x6ee7ffu32)
-    pixel_solid(mut c, 78.0, 42.0, 6.0, 2.0, 0xffd479u32)
-    pixel_solid(mut c, 85.0, 42.0, 6.0, 2.0, 0xa4b9ffu32)
-    pixel_solid(mut c, 92.0, 42.0, 5.0, 2.0, 0xff7fb2u32)
-    pixel_solid(mut c, 78.0, 45.0, 10.0, 2.0, 0x7cf0c4u32)
-    pixel_solid(mut c, 89.0, 45.0, 5.0, 2.0, 0xffd479u32)
-    pixel_solid(mut c, 78.0, 48.0, 3.0, 2.0, 0xa4b9ffu32)
-    pixel_solid(mut c, 82.0, 48.0, 8.0, 2.0, 0x6ee7ffu32)
-
-    pixel_cursor(mut c, active, frame)
-    pixel_rect(mut c, 68.0, 39.0, 2.0, 8.0, 0xffffffu32, 0.06)
-    if active {
-        pixel_solid(mut c, 84.0, 58.0, 4.0, 1.0, 0x58e8ffu32)
-    } else {
-        pixel_solid(mut c, 84.0, 58.0, 4.0, 1.0, 0xffb65cu32)
+pub fn garden(mut c: ui.canvas.Ctx, margin: f32, u: f32, height: f32, width: f32) {
+    tile(mut c,0.0,0.0,width,height,0x75aa60)
+    tile(mut c,margin+177.0*u,0.0,14.0*u,height,0xe9bb76)
+    tile(mut c,0.0,116.0*u,width,12.0*u,0xe9bb76)
+    for i in 0..46 {
+        let x = margin + (i*8).to_f32()*u
+        tile(mut c,x,117.0*u,3.0*u,u,0xf8d895)
+        tile(mut c,x+3.0*u,125.0*u,2.0*u,u,0xcb965a)
     }
-
-    // Mouse pad and mouse.
-    pixel_solid(mut c, 170.0, 70.0, 13.0, 2.0, 0x294563u32)
-    pixel_solid(mut c, 174.0, 68.0, 5.0, 3.0, 0xd7e7ffu32)
-    pixel_solid(mut c, 176.0, 68.0, 1.0, 1.0, 0x3e5d85u32)
+    for i in 0..29 {
+        tile(mut c,margin+179.0*u,(i*8).to_f32()*u,3.0*u,u,0xffdb94)
+        tile(mut c,margin+186.0*u,(i*8+3).to_f32()*u,2.0*u,u,0xc89055)
+    }
 }
 
-priv fn pixel_keyboard(mut c: ui.canvas.Ctx, active: bool, frame: u64) {
-    pixel_solid(mut c, 115.0, 69.0, 38.0, 3.0, 0x1c1938u32)
-    pixel_solid(mut c, 117.0, 69.0, 34.0, 2.0, 0x5a6f9cu32)
-    pixel_solid(mut c, 120.0, 70.0, 4.0, 1.0, 0x58d9e8u32)
-    pixel_solid(mut c, 144.0, 70.0, 4.0, 1.0, 0xff8ab0u32)
-    if active {
-        if frame == 0u64 {
-            pixel_solid(mut c, 134.0, 69.0, 5.0, 2.0, 0x9af2ffu32)
-        } else {
-            pixel_solid(mut c, 133.0, 69.0, 5.0, 2.0, 0x9af2ffu32)
+pub fn orchard(mut c: ui.canvas.Ctx, u: f32, width: f32, side: u64, row: u64) {
+    for k in 0..6 {
+        let j = row*6+k
+        let y = (j*20+1).to_f32()*u
+        if j == 6 { continue }
+        for layer in 0..2 {
+            let xx = 3.0*u + ((j*7)%4).to_f32()*u + layer.to_f32()*16.0*u
+            let x = if side==0 { xx } else { width-xx-16.0*u }
+            pine(mut c,x,y,u,(j+side+layer)%3==0)
+            tile(mut c,x+2.0*u,y+16.0*u,2.0*u,2.0*u,if j%2==0 { 0xffeff0 } else { 0xffdc77 })
+            tile(mut c,x+5.0*u,y+17.0*u,2.0*u,u,0x487e55)
         }
     }
 }
 
-priv fn pixel_plant(mut c: ui.canvas.Ctx) {
-    // Stems first, so leaves sit cleanly over them.
-    pixel_solid(mut c, 193.0, 42.0, 2.0, 20.0, 0x236458u32)
-    pixel_solid(mut c, 187.0, 50.0, 8.0, 2.0, 0x236458u32)
+@derive(Copy)
+pub struct Stamp { x:f32, y:f32, u:f32 }
 
-    // Top crown leaf.
-    pixel_solid(mut c, 190.0, 33.0, 8.0, 3.0, 0x3aa98au32)
-    pixel_solid(mut c, 187.0, 36.0, 14.0, 4.0, 0x2f957au32)
-    pixel_solid(mut c, 191.0, 40.0, 6.0, 3.0, 0x267965u32)
-    pixel_solid(mut c, 190.0, 36.0, 6.0, 2.0, 0x7fe2aeu32)
-
-    // Left and right upper leaves.
-    pixel_solid(mut c, 179.0, 43.0, 11.0, 3.0, 0x3aa98au32)
-    pixel_solid(mut c, 177.0, 46.0, 6.0, 4.0, 0x2f957au32)
-    pixel_solid(mut c, 180.0, 43.0, 6.0, 1.0, 0x7fe2aeu32)
-    pixel_solid(mut c, 199.0, 41.0, 11.0, 3.0, 0x3aa98au32)
-    pixel_solid(mut c, 206.0, 44.0, 6.0, 4.0, 0x2f957au32)
-    pixel_solid(mut c, 201.0, 41.0, 6.0, 1.0, 0x7fe2aeu32)
-
-    // Lower leaves.
-    pixel_solid(mut c, 178.0, 53.0, 10.0, 3.0, 0x2f957au32)
-    pixel_solid(mut c, 176.0, 56.0, 6.0, 3.0, 0x267965u32)
-    pixel_solid(mut c, 201.0, 52.0, 10.0, 3.0, 0x3aa98au32)
-    pixel_solid(mut c, 208.0, 55.0, 5.0, 3.0, 0x267965u32)
-
-    // Terracotta pot.
-    pixel_solid(mut c, 184.0, 61.0, 20.0, 3.0, 0xc87862u32)
-    pixel_solid(mut c, 184.0, 61.0, 20.0, 1.0, 0xf0a384u32)
-    pixel_solid(mut c, 186.0, 64.0, 16.0, 8.0, 0x9c5260u32)
-    pixel_solid(mut c, 198.0, 64.0, 4.0, 8.0, 0x6f3955u32)
-    pixel_solid(mut c, 186.0, 67.0, 12.0, 2.0, 0xe09a7au32)
+pub fn Stamp.put(p: Stamp, mut c: ui.canvas.Ctx, x:f32, y:f32, w:f32, h:f32, ink:u32) {
+    tile(mut c,p.x+x*p.u,p.y+y*p.u,w*p.u,h*p.u,ink)
 }
 
-priv fn pixel_skin(seed: u64) -> (u32, u32) {
-    let pick: u64 = (seed + seed / 4u64) % 6u64
-    if pick == 0u64 {
-        (0xf6c6a8u32, 0xd99b82u32)
-    } else if pick == 1u64 {
-        (0xe7b07au32, 0xc5875au32)
-    } else if pick == 2u64 {
-        (0xd08e63u32, 0xa96846u32)
-    } else if pick == 3u64 {
-        (0xa76544u32, 0x7d4630u32)
-    } else if pick == 4u64 {
-        (0x744634u32, 0x523024u32)
-    } else {
-        (0xf0b69eu32, 0xcc8977u32)
+// Stair-step corners keep every outline on the same pixel grid.
+pub fn Stamp.soft(p:Stamp, mut c:ui.canvas.Ctx, x:f32,y:f32,w:f32,h:f32,ink:u32) {
+    p.put(mut c,x+1.0,y,w-2.0,h,ink)
+    p.put(mut c,x,y+1.0,w,h-2.0,ink)
+}
+
+pub fn paint_seat(mut c: ui.canvas.Ctx, index: u64, slot:u64, s: Board, u: f32) {
+    let n=6*index+slot
+    let x = (13 + (slot % 3)*52).to_f32()*u
+    let y = (23 + (slot / 3)*43).to_f32()*u
+    let p=Stamp { x,y,u }
+    if n >= s.seats.len() || s.seats[n] == EMPTY {
+        decorate(mut c,p,index,slot)
+        return
     }
-}
-
-priv fn pixel_hair(seed: u64) -> (u32, u32) {
-    let pick: u64 = seed % 6u64
-    if pick == 0u64 {
-        (0x2e1f45u32, 0x63457fu32)
-    } else if pick == 1u64 {
-        (0x7a3140u32, 0xc25a62u32)
-    } else if pick == 2u64 {
-        (0xb95430u32, 0xf08c4du32)
-    } else if pick == 3u64 {
-        (0xd6a03fu32, 0xffe082u32)
-    } else if pick == 4u64 {
-        (0xc65a92u32, 0xff9fc8u32)
-    } else {
-        (0x247c88u32, 0x6fd8d2u32)
+    let a=s.agents[s.seats[n]]
+    if key_of(a)==s.selected {
+        p.soft(mut c,-3.0,0.0,40.0,32.0,0xffcf53)
+        p.soft(mut c,-2.0,1.0,38.0,30.0,0xffefb4)
     }
+    friend(mut c,p,s.ids[n],running(a.status),s.phase)
+    let signal = if running(a.status) { 0x75eb88u32 } else if a.status == "completed" { 0x93d1ffu32 } else { 0xff9868u32 }
+    p.soft(mut c,29.0,2.0,5.0,5.0,0x473745)
+    p.soft(mut c,30.0,3.0,3.0,3.0,signal)
 }
 
-priv fn pixel_fit_style(seed: u64) -> u64 {
-    (seed + seed / 3u64) % 5u64
+// The firefly moves above furniture, so every path across the room stays open.
+pub fn firefly(mut c: ui.canvas.Ctx, x: f32, y: f32, u: f32, phase: u64) {
+    let wing = if phase%2 == 0 { 0.0 } else { 2.0*u }
+    tile(mut c,x-6.0*u,y-4.0*u+wing,12.0*u,3.0*u,0x564350)
+    tile(mut c,x-5.0*u,y-4.0*u+wing,10.0*u,2.0*u,0xccfaff)
+    tile(mut c,x-3.0*u,y-5.0*u,6.0*u,8.0*u,0x5d4140)
+    tile(mut c,x-2.0*u,y-4.0*u,4.0*u,6.0*u,0xffce36)
+    tile(mut c,x-2.0*u,y-u,4.0*u,2.0*u,0xfffeae)
+    tile(mut c,x-u,y-4.0*u,u,u,0xfffff8)
+    tile(mut c,x-u,y+4.0*u,2.0*u,2.0*u,0xffffff)
 }
-
-priv fn pixel_fit_colors(style: u64) -> (u32, u32, u32, u32) {
-    if style == 0u64 {
-        (0x2c8f9eu32, 0x1d6279u32, 0x67d9d2u32, 0xffd166u32)
-    } else if style == 1u64 {
-        (0xd99a3eu32, 0xa36a32u32, 0xffd479u32, 0xfff0c4u32)
-    } else if style == 2u64 {
-        (0xa23a5cu32, 0x6d2549u32, 0xe46a87u32, 0xf5e6d8u32)
-    } else if style == 3u64 {
-        (0x3b66b8u32, 0x274381u32, 0x7ea6f0u32, 0xffd166u32)
-    } else {
-        (0x7a4dbau32, 0x4e2f86u32, 0xb58af0u32, 0x5fe8ffu32)
+test "every room and costume fits its own GPU canvas" {
+    let c = ui.canvas.Ctx.new(ui.Rect.new(0.0,0.0,640.0,480.0),0)
+    for i in 0..4 {
+        c = ui.canvas.Ctx.new(ui.Rect.new(0.0,0.0,640.0,480.0),0)
+        room(mut c,i,2.0)
+        assert c.dropped() == 0
     }
-}
-
-priv fn pixel_chair(mut c: ui.canvas.Ctx) {
-    pixel_solid(mut c, 125.0, 24.0, 18.0, 5.0, 0x20183cu32)
-    pixel_solid(mut c, 117.0, 30.0, 5.0, 35.0, 0x20183cu32)
-    pixel_solid(mut c, 146.0, 30.0, 5.0, 35.0, 0x20183cu32)
-    pixel_solid(mut c, 118.0, 34.0, 2.0, 28.0, 0xd4557au32)
-    pixel_solid(mut c, 148.0, 34.0, 2.0, 28.0, 0xd4557au32)
-}
-
-priv fn pixel_torso(mut c: ui.canvas.Ctx, style: u64, skin_sh: u32, fit: u32, fit_sh: u32, fit_hi: u32, accent: u32) {
-    pixel_solid(mut c, 132.0, 52.0, 6.0, 6.0, skin_sh)
-    pixel_solid(mut c, 124.0, 57.0, 22.0, 15.0, fit)
-    pixel_solid(mut c, 120.0, 60.0, 30.0, 12.0, fit)
-    pixel_solid(mut c, 116.0, 62.0, 8.0, 10.0, fit)
-    pixel_solid(mut c, 145.0, 62.0, 8.0, 10.0, fit)
-    pixel_solid(mut c, 147.0, 62.0, 4.0, 10.0, fit_sh)
-    pixel_solid(mut c, 116.0, 62.0, 7.0, 2.0, fit_hi)
-    pixel_rect(mut c, 116.0, 64.0, 2.0, 8.0, 0x66e6ffu32, 0.35)
-
-    if style == 0u64 {
-        pixel_solid(mut c, 124.0, 57.0, 5.0, 3.0, fit_sh)
-        pixel_solid(mut c, 141.0, 57.0, 5.0, 3.0, fit_sh)
-        pixel_solid(mut c, 129.0, 57.0, 12.0, 2.0, fit_sh)
-        pixel_solid(mut c, 130.0, 60.0, 1.0, 5.0, accent)
-        pixel_solid(mut c, 139.0, 60.0, 1.0, 5.0, accent)
-        pixel_solid(mut c, 133.0, 64.0, 4.0, 3.0, accent)
-    } else if style == 1u64 {
-        pixel_solid(mut c, 129.0, 57.0, 12.0, 2.0, accent)
-        pixel_solid(mut c, 132.0, 59.0, 6.0, 1.0, fit_sh)
-        pixel_solid(mut c, 124.0, 64.0, 22.0, 2.0, accent)
-        pixel_rect(mut c, 124.0, 68.0, 22.0, 1.0, accent, 0.55)
-    } else if style == 2u64 {
-        pixel_solid(mut c, 131.0, 57.0, 8.0, 5.0, accent)
-        pixel_solid(mut c, 133.0, 62.0, 4.0, 3.0, accent)
-        pixel_solid(mut c, 128.0, 57.0, 3.0, 8.0, fit_hi)
-        pixel_solid(mut c, 140.0, 57.0, 5.0, 8.0, fit_sh)
-        pixel_solid(mut c, 134.0, 65.0, 2.0, 2.0, accent)
-    } else if style == 3u64 {
-        pixel_solid(mut c, 127.0, 61.0, 16.0, 11.0, fit_sh)
-        pixel_solid(mut c, 127.0, 57.0, 3.0, 5.0, fit_sh)
-        pixel_solid(mut c, 140.0, 57.0, 3.0, 5.0, fit_sh)
-        pixel_solid(mut c, 127.0, 62.0, 2.0, 2.0, accent)
-        pixel_solid(mut c, 141.0, 62.0, 2.0, 2.0, accent)
-    } else {
-        pixel_solid(mut c, 134.0, 57.0, 2.0, 15.0, fit_sh)
-        pixel_solid(mut c, 125.0, 56.0, 5.0, 4.0, fit_hi)
-        pixel_solid(mut c, 140.0, 56.0, 5.0, 4.0, fit_hi)
-        pixel_solid(mut c, 126.0, 65.0, 5.0, 2.0, accent)
-        pixel_solid(mut c, 138.0, 65.0, 5.0, 2.0, accent)
-    }
-}
-
-priv fn pixel_hair_back(mut c: ui.canvas.Ctx, style: u64, hair: u32) {
-    if style == 0u64 {
-        pixel_solid(mut c, 124.0, 27.0, 22.0, 3.0, hair)
-        pixel_solid(mut c, 120.0, 30.0, 30.0, 19.0, hair)
-        pixel_solid(mut c, 121.0, 49.0, 4.0, 3.0, hair)
-        pixel_solid(mut c, 145.0, 49.0, 4.0, 3.0, hair)
-    } else if style == 1u64 {
-        pixel_solid(mut c, 123.0, 29.0, 24.0, 4.0, hair)
-        pixel_solid(mut c, 120.0, 32.0, 30.0, 5.0, hair)
-        pixel_solid(mut c, 121.0, 37.0, 3.0, 8.0, hair)
-        pixel_solid(mut c, 146.0, 37.0, 3.0, 8.0, hair)
-        pixel_solid(mut c, 123.0, 26.0, 4.0, 4.0, hair)
-        pixel_solid(mut c, 129.0, 24.0, 5.0, 4.0, hair)
-        pixel_solid(mut c, 136.0, 24.0, 5.0, 4.0, hair)
-        pixel_solid(mut c, 143.0, 26.0, 4.0, 3.0, hair)
-    } else if style == 2u64 {
-        pixel_solid(mut c, 131.0, 24.0, 8.0, 5.0, hair)
-        pixel_solid(mut c, 133.0, 22.0, 4.0, 2.0, hair)
-        pixel_solid(mut c, 123.0, 29.0, 24.0, 4.0, hair)
-        pixel_solid(mut c, 121.0, 32.0, 3.0, 12.0, hair)
-        pixel_solid(mut c, 146.0, 32.0, 3.0, 12.0, hair)
-    } else {
-        pixel_solid(mut c, 124.0, 27.0, 22.0, 3.0, hair)
-        pixel_solid(mut c, 120.0, 30.0, 30.0, 20.0, hair)
-        pixel_solid(mut c, 118.0, 36.0, 5.0, 22.0, hair)
-        pixel_solid(mut c, 147.0, 36.0, 5.0, 22.0, hair)
-        pixel_solid(mut c, 117.0, 56.0, 5.0, 4.0, hair)
-        pixel_solid(mut c, 148.0, 56.0, 5.0, 4.0, hair)
-    }
-}
-
-priv fn pixel_face(mut c: ui.canvas.Ctx, skin: u32, skin_sh: u32, hair: u32, active: bool) {
-    pixel_solid(mut c, 121.0, 42.0, 2.0, 6.0, skin_sh)
-    pixel_solid(mut c, 147.0, 42.0, 2.0, 6.0, skin_sh)
-
-    pixel_solid(mut c, 126.0, 33.0, 18.0, 1.0, skin)
-    pixel_solid(mut c, 123.0, 34.0, 24.0, 16.0, skin)
-    pixel_solid(mut c, 125.0, 50.0, 20.0, 3.0, skin)
-    pixel_solid(mut c, 129.0, 53.0, 12.0, 1.0, skin)
-
-    pixel_solid(mut c, 145.0, 45.0, 2.0, 6.0, skin_sh)
-    pixel_solid(mut c, 126.0, 52.0, 18.0, 1.0, skin_sh)
-
-    pixel_rect(mut c, 126.0, 48.0, 4.0, 2.0, 0xff6a8fu32, 0.33)
-    pixel_rect(mut c, 140.0, 48.0, 4.0, 2.0, 0xff6a8fu32, 0.33)
-
-    pixel_solid(mut c, 127.0, 39.0, 6.0, 1.0, hair)
-    pixel_solid(mut c, 137.0, 39.0, 6.0, 1.0, hair)
-
-    let shine: u32 = if active { 0xb8f4ffu32 } else { 0xfff7e0u32 }
-    pixel_solid(mut c, 128.0, 42.0, 4.0, 5.0, 0x21172eu32)
-    pixel_solid(mut c, 129.0, 43.0, 1.0, 2.0, shine)
-    pixel_solid(mut c, 138.0, 42.0, 4.0, 5.0, 0x21172eu32)
-    pixel_solid(mut c, 139.0, 43.0, 1.0, 2.0, shine)
-
-    pixel_solid(mut c, 135.0, 47.0, 2.0, 1.0, skin_sh)
-    pixel_solid(mut c, 132.0, 50.0, 1.0, 1.0, 0x8c3f58u32)
-    pixel_solid(mut c, 133.0, 51.0, 4.0, 1.0, 0x8c3f58u32)
-    pixel_solid(mut c, 137.0, 50.0, 1.0, 1.0, 0x8c3f58u32)
-}
-
-priv fn pixel_hair_front(mut c: ui.canvas.Ctx, style: u64, hair: u32, hair_hi: u32) {
-    if style == 0u64 {
-        pixel_solid(mut c, 122.0, 36.0, 2.0, 13.0, hair)
-        pixel_solid(mut c, 146.0, 36.0, 2.0, 13.0, hair)
-        pixel_solid(mut c, 124.0, 33.0, 22.0, 2.0, hair)
-        pixel_solid(mut c, 126.0, 35.0, 6.0, 2.0, hair)
-        pixel_solid(mut c, 143.0, 35.0, 4.0, 2.0, hair)
-        pixel_solid(mut c, 127.0, 29.0, 8.0, 1.0, hair_hi)
-        pixel_solid(mut c, 123.0, 38.0, 1.0, 8.0, hair_hi)
-        pixel_solid(mut c, 147.0, 39.0, 1.0, 6.0, hair_hi)
-    } else if style == 1u64 {
-        pixel_solid(mut c, 124.0, 32.0, 8.0, 3.0, hair)
-        pixel_solid(mut c, 132.0, 32.0, 7.0, 2.0, hair)
-        pixel_solid(mut c, 139.0, 32.0, 6.0, 3.0, hair)
-        pixel_solid(mut c, 131.0, 25.0, 6.0, 1.0, hair_hi)
-    } else if style == 2u64 {
-        pixel_solid(mut c, 124.0, 32.0, 10.0, 3.0, hair)
-        pixel_solid(mut c, 132.0, 32.0, 8.0, 2.0, hair)
-        pixel_solid(mut c, 139.0, 32.0, 7.0, 3.0, hair)
-        pixel_solid(mut c, 132.0, 24.0, 3.0, 1.0, hair_hi)
-        pixel_solid(mut c, 125.0, 29.0, 8.0, 1.0, hair_hi)
-    } else {
-        pixel_solid(mut c, 122.0, 36.0, 2.0, 14.0, hair)
-        pixel_solid(mut c, 146.0, 36.0, 2.0, 14.0, hair)
-        pixel_solid(mut c, 124.0, 33.0, 22.0, 2.0, hair)
-        pixel_solid(mut c, 126.0, 35.0, 7.0, 2.0, hair)
-        pixel_solid(mut c, 141.0, 35.0, 5.0, 2.0, hair)
-        pixel_solid(mut c, 127.0, 28.0, 9.0, 1.0, hair_hi)
-    }
-}
-
-priv fn pixel_headset(mut c: ui.canvas.Ctx, style: u64) {
-    if style == 0u64 {
-        pixel_solid(mut c, 124.0, 28.0, 22.0, 2.0, 0x211a3du32)
-        pixel_solid(mut c, 121.0, 30.0, 3.0, 9.0, 0x211a3du32)
-        pixel_solid(mut c, 146.0, 30.0, 3.0, 9.0, 0x211a3du32)
-        pixel_solid(mut c, 118.0, 39.0, 6.0, 11.0, 0x211a3du32)
-        pixel_solid(mut c, 146.0, 39.0, 6.0, 11.0, 0x211a3du32)
-        pixel_solid(mut c, 120.0, 41.0, 2.0, 6.0, 0x54e4ffu32)
-        pixel_solid(mut c, 148.0, 41.0, 2.0, 6.0, 0x54e4ffu32)
-        pixel_solid(mut c, 146.0, 48.0, 2.0, 4.0, 0x211a3du32)
-        pixel_solid(mut c, 141.0, 51.0, 6.0, 2.0, 0x211a3du32)
-        pixel_solid(mut c, 138.0, 50.0, 4.0, 4.0, 0xff7fb2u32)
-    } else if style == 1u64 {
-        pixel_solid(mut c, 124.0, 28.0, 22.0, 2.0, 0x2a2048u32)
-        pixel_solid(mut c, 122.0, 24.0, 5.0, 4.0, 0x2a2048u32)
-        pixel_solid(mut c, 143.0, 24.0, 5.0, 4.0, 0x2a2048u32)
-        pixel_solid(mut c, 124.0, 25.0, 2.0, 2.0, 0xff8fb8u32)
-        pixel_solid(mut c, 144.0, 25.0, 2.0, 2.0, 0xff8fb8u32)
-        pixel_solid(mut c, 118.0, 39.0, 6.0, 10.0, 0x2a2048u32)
-        pixel_solid(mut c, 146.0, 39.0, 6.0, 10.0, 0x2a2048u32)
-    } else if style == 2u64 {
-        pixel_solid(mut c, 124.0, 29.0, 22.0, 2.0, 0x2b2546u32)
-        pixel_solid(mut c, 128.0, 29.0, 10.0, 1.0, 0x54e4ffu32)
-        pixel_solid(mut c, 118.0, 39.0, 6.0, 11.0, 0x2b2546u32)
-        pixel_solid(mut c, 120.0, 41.0, 2.0, 6.0, 0x54e4ffu32)
-        pixel_solid(mut c, 147.0, 41.0, 4.0, 7.0, 0x2b2546u32)
-        pixel_solid(mut c, 122.0, 49.0, 2.0, 4.0, 0x2b2546u32)
-        pixel_solid(mut c, 124.0, 52.0, 8.0, 2.0, 0x2b2546u32)
-        pixel_solid(mut c, 131.0, 52.0, 4.0, 3.0, 0x54e4ffu32)
-    } else {
-        pixel_solid(mut c, 124.0, 28.0, 22.0, 2.0, 0x6a4caeu32)
-        pixel_solid(mut c, 133.0, 27.0, 4.0, 1.0, 0xffd166u32)
-        pixel_solid(mut c, 122.0, 30.0, 2.0, 10.0, 0x8b6be0u32)
-        pixel_solid(mut c, 146.0, 30.0, 2.0, 10.0, 0x8b6be0u32)
-        pixel_solid(mut c, 118.0, 39.0, 6.0, 10.0, 0x2a2145u32)
-        pixel_solid(mut c, 146.0, 39.0, 6.0, 10.0, 0x2a2145u32)
-        pixel_solid(mut c, 120.0, 41.0, 2.0, 6.0, 0xffd166u32)
-        pixel_solid(mut c, 148.0, 41.0, 2.0, 6.0, 0xffd166u32)
-    }
-}
-
-priv fn pixel_hands(mut c: ui.canvas.Ctx, seed: u64, active: bool, frame: u64) {
-    let (skin, skin_sh) = pixel_skin(seed)
-    let style: u64 = pixel_fit_style(seed)
-    let (_fit, fit_sh, _fit_hi, _accent) = pixel_fit_colors(style)
-    let left_y: f32 = if active && frame == 0u64 { 66.0 } else { 68.0 }
-    let right_y: f32 = if active && frame == 1u64 { 66.0 } else { 68.0 }
-    pixel_solid(mut c, 117.0, left_y - 1.0, 8.0, 4.0, fit_sh)
-    pixel_solid(mut c, 124.0, left_y, 7.0, 3.0, skin)
-    pixel_solid(mut c, 128.0, left_y + 1.0, 2.0, 1.0, skin_sh)
-    pixel_solid(mut c, 146.0, right_y - 1.0, 8.0, 4.0, fit_sh)
-    pixel_solid(mut c, 140.0, right_y, 7.0, 3.0, skin)
-    pixel_solid(mut c, 141.0, right_y + 1.0, 2.0, 1.0, skin_sh)
-}
-
-priv fn pixel_avatar(mut c: ui.canvas.Ctx, seed: u64, active: bool) {
-    let (skin, skin_sh) = pixel_skin(seed)
-    let (hair, hair_hi) = pixel_hair(seed)
-    let style: u64 = pixel_fit_style(seed)
-    let (fit, fit_sh, fit_hi, accent) = pixel_fit_colors(style)
-    let hair_style: u64 = (seed + seed / 3u64) % 4u64
-    let headset: u64 = (seed + seed / 4u64 + seed / 7u64) % 4u64
-
-    pixel_chair(mut c)
-    pixel_torso(mut c, style, skin_sh, fit, fit_sh, fit_hi, accent)
-    pixel_hair_back(mut c, hair_style, hair)
-    pixel_face(mut c, skin, skin_sh, hair, active)
-    pixel_hair_front(mut c, hair_style, hair, hair_hi)
-    pixel_headset(mut c, headset)
-}
-
-priv fn pixel_mug(mut c: ui.canvas.Ctx, active: bool, frame: u64) {
-    pixel_solid(mut c, 156.0, 65.0, 10.0, 7.0, 0xf2e3d0u32)
-    pixel_solid(mut c, 163.0, 65.0, 3.0, 7.0, 0xcdb5a8u32)
-    pixel_solid(mut c, 157.0, 65.0, 8.0, 1.0, 0x6e3c4au32)
-    pixel_solid(mut c, 166.0, 66.0, 2.0, 1.0, 0xf2e3d0u32)
-    pixel_solid(mut c, 167.0, 67.0, 1.0, 2.0, 0xf2e3d0u32)
-    pixel_solid(mut c, 166.0, 69.0, 2.0, 1.0, 0xf2e3d0u32)
-    pixel_solid(mut c, 157.0, 68.0, 6.0, 2.0, 0xd9687au32)
-    pixel_solid(mut c, 157.0, 66.0, 1.0, 4.0, 0xfff5e6u32)
-
-    if active {
-        if frame == 0u64 {
-            pixel_rect(mut c, 159.0, 62.0, 1.0, 2.0, 0xdfe8ffu32, 0.45)
-            pixel_rect(mut c, 162.0, 60.0, 1.0, 2.0, 0xdfe8ffu32, 0.45)
-            pixel_rect(mut c, 160.0, 58.0, 1.0, 2.0, 0xdfe8ffu32, 0.45)
-        } else {
-            pixel_rect(mut c, 160.0, 62.0, 1.0, 2.0, 0xdfe8ffu32, 0.45)
-            pixel_rect(mut c, 159.0, 60.0, 1.0, 2.0, 0xdfe8ffu32, 0.45)
-            pixel_rect(mut c, 163.0, 58.0, 1.0, 2.0, 0xdfe8ffu32, 0.45)
+    for i in 0..64 {
+        for phase in 0..2 {
+            c = ui.canvas.Ctx.new(ui.Rect.new(0.0,0.0,640.0,480.0),0)
+            friend(mut c,Stamp { x:10.0, y:10.0, u:3.0 },i,true,phase)
+            assert c.dropped() == 0
         }
-    } else {
-        pixel_rect(mut c, 161.0, 61.0, 1.0, 2.0, 0xdfe8ffu32, 0.35)
-    }
-}
-
-priv fn pixel_motes(mut c: ui.canvas.Ctx, active: bool, frame: u64) {
-    if active && frame == 1u64 {
-        pixel_rect(mut c, 54.0, 33.0, 1.0, 1.0, 0x9be9ffu32, 0.5)
-        pixel_rect(mut c, 120.0, 26.0, 1.0, 1.0, 0xffd489u32, 0.55)
-    } else {
-        pixel_rect(mut c, 53.0, 35.0, 1.0, 1.0, 0x9be9ffu32, 0.5)
-        pixel_rect(mut c, 119.0, 27.0, 1.0, 1.0, 0xffd489u32, 0.55)
     }
 }

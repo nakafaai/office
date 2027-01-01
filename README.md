@@ -1,6 +1,6 @@
 # Office
 
-Office is a native pixel-art workspace for T3 Code on Windows and macOS. Find an active agent, inspect its task and jump to its thread. Switch to Kanban to organize work independently of the current run.
+Explore a pixel-art office populated by your T3 Code threads. Each character represents a real thread. Fly between rooms, meet the crew and open the underlying conversation on Windows or macOS.
 
 ## Build and run
 
@@ -20,10 +20,18 @@ On Windows use `-o office.exe` and run `.\office.exe`. The app uses Blood's GPU 
 
 ## Working in Office
 
-- **Office** shows unsettled threads and current runs, including child threads. Each desk has a nickname and a character generated from the thread ID. The name stays with the thread across devices.
-- **Working** filters for queued, starting, preparing and running tasks. PC and Mac filter by device.
-- **Kanban** shows five lanes. Select a card and choose a lane in the inspector. Use **Follow run status** to clear a manual classification. Changes stay on this device and never pause, cancel or complete a T3 run.
-- **Open in T3** sends the selected environment and thread IDs to the T3 web app. Use an account with access to that environment.
+The first floor shows active work, including child threads. A green light marks work in progress, amber signals a waiting or interrupted state, and blue marks a completed run. The floor button cycles through groups of up to 24 desks, with inactive threads in the break room. Room assignments use title keywords and available seats. They are visual groupings, independent of T3 project membership.
+
+| Control | Action |
+| --- | --- |
+| Click a character or name | Show the current task and run state |
+| WASD or arrow keys | Fly the firefly |
+| Enter | Inspect the nearest desk |
+| Escape | Close the task note |
+| F | Toggle full screen |
+| Tab | Change floors |
+
+The interface uses Indonesian labels. **Buka T3** opens the hosted thread link. Tasks with a structured T3 plan show completed and total steps. Other tasks show their most recent recorded activity. All status indicators come from T3 and cannot be manually overridden. Nicknames and animal appearances distinguish people on the same floor.
 
 Office reads the local T3 Code v2 SQLite projections in read-only mode every few seconds. Set `T3CODE_HOME` to select a custom T3 home. This integration depends on T3's internal schema. It was tested against the January 1 nightly build 0.1.19-nightly.20270101.7111. A schema change can make the feed unavailable. The displayed run state is the latest recorded by T3. Keep the T3 server running to receive updates.
 
@@ -38,7 +46,7 @@ Use this only between accounts you control. The initiating machine needs OpenSSH
 
 The first command exchanges one pair of snapshots. The second keeps the exchange running at 12-second intervals while the connection works. Stop it to end synchronization. Remote data drops out of the view after 45 seconds. Keep both clocks in sync.
 
-The exchange includes task titles, project names, thread and environment IDs, model, provider, run status, parent thread IDs and update times. It excludes message bodies and credentials. Treat titles as sensitive. The most recent peer snapshot remains in `~/.office-peer.json` until replaced or deleted. Manual labels live in `~/.office-labels.json`. The `--snapshot` diagnostic prints local metadata to standard output. Avoid sharing its output publicly.
+The exchange includes task titles, project names, thread and environment IDs, model, provider, run status, parent thread IDs, activity type, current plan step, step counts and update times. It excludes message bodies and credentials. Treat titles as sensitive. The most recent peer snapshot remains in `~/.office-peer.json` until replaced or deleted. The `--snapshot` diagnostic prints local metadata to standard output. Avoid sharing its output publicly.
 
 ## License
 
