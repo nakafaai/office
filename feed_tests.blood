@@ -1,0 +1,80 @@
+namespace office
+
+// Use the real feed query against an isolated SQLite connection.
+priv fn fixture(db: u64, sql: std.ffi.CStr) needs { Reader } {
+    let stmt: u64 = 0
+    assert Reader.prepare(db, sql, -1, mut stmt, 0) == 0
+    defer { let _ = Reader.finish(stmt) }
+    assert Reader.step(stmt) == 101
+}
+
+priv fn schema(db: u64) needs { Reader } {
+    fixture(db, c"CREATE TABLE projection_projects(project_id, title)")
+    fixture(db, c"CREATE TABLE orchestration_v2_projection_threads(thread_id, title, project_id, provider_instance_id, payload_json, created_at, updated_at, archived_at, deleted_at)")
+    fixture(db, c"CREATE TABLE orchestration_v2_projection_runs(run_id, thread_id, ordinal, status, completed_at, payload_json)")
+    fixture(db, c"CREATE TABLE orchestration_v2_projection_plans(run_id, payload_json)")
+    fixture(db, c"CREATE TABLE orchestration_v2_projection_turn_items(run_id, ordinal, type, status, updated_at)")
+}
+
+test "active run owns the desk, activity and plan despite newer terminal runs" {
+    provide { Reader } {
+        let db: u64 = 0
+        assert Reader.open(c":memory:", mut db, 6, 0) == 0
+        defer { let _ = Reader.close(db) }
+        schema(db)
+        fixture(db, c"INSERT INTO orchestration_v2_projection_threads(thread_id, payload_json) VALUES ('live','{}'), ('settled',json_object('settledAt','past')), ('idle','{}')")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('work','live',1,'running',NULL,'{}'),('stop','live',2,'cancelled','2026-01-02','{}'),('fail','live',3,'failed','2026-01-03','{}'),('done','live',4,'completed','2026-01-04','{}')")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_turn_items VALUES ('work',1,'command_execution','running','now'),('done',9,'assistant_message','completed','past')")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_plans VALUES ('work',json_object('steps',json_array(json_object('status','completed'),json_object('status','in_progress','text','Build')))),('done','{}')")
+        let .Some(rows) = read_desks(db, "local") else { assert false; return }
+        assert rows.len() == 2
+        assert rows[0].status == "idle"
+        assert rows[1].status == "running"
+        assert rows[1].updated == "now"
+        assert rows[1].activity == "command_execution/running"
+        assert rows[1].progress == "1/2"
+        assert rows[1].step == "Build"
+    }
+}
+
+test "settled desks stay visible only during live work and queues never mask it" {
+    provide { Reader } {
+        let db: u64 = 0
+        assert Reader.open(c":memory:", mut db, 6, 0) == 0
+        defer { let _ = Reader.close(db) }
+        schema(db)
+        fixture(db, c"INSERT INTO orchestration_v2_projection_threads(thread_id, payload_json) VALUES ('desk',json_object('settledAt','past'))")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('task','desk',1,'starting',NULL,'{}'),('stop','desk',2,'cancelled','2026-01-02','{}'),('next','desk',3,'queued',NULL,'{}')")
+        let .Some(start) = read_desks(db, "local") else { assert false; return }
+        assert start.len() == 1
+        assert start[0].status == "starting"
+        fixture(db, c"UPDATE orchestration_v2_projection_runs SET status='waiting' WHERE run_id='task'")
+        let .Some(wait) = read_desks(db, "local") else { assert false; return }
+        assert wait[0].status == "waiting"
+        fixture(db, c"UPDATE orchestration_v2_projection_runs SET status='completed', completed_at='2026-01-03' WHERE run_id='task'")
+        let .Some(queue) = read_desks(db, "local") else { assert false; return }
+        assert queue[0].status == "queued"
+        fixture(db, c"UPDATE orchestration_v2_projection_runs SET payload_json=json_object('queueHeld',1) WHERE run_id='next'")
+        let .Some(rest) = read_desks(db, "local") else { assert false; return }
+        assert rest.len() == 0
+    }
+}
+
+test "terminal fallback skips overlapping unstarted cancellations but keeps genuine stops" {
+    provide { Reader } {
+        let db: u64 = 0
+        assert Reader.open(c":memory:", mut db, 6, 0) == 0
+        defer { let _ = Reader.close(db) }
+        schema(db)
+        fixture(db, c"INSERT INTO orchestration_v2_projection_threads(thread_id, payload_json) VALUES ('desk','{}')")
+        fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('task','desk',1,'completed','2026-01-03','{}'),('skip','desk',2,'cancelled','2026-01-02','{}')")
+        let .Some(done) = read_desks(db, "local") else { assert false; return }
+        assert done[0].status == "completed"
+        fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('fail','desk',3,'failed','2026-01-04','{}')")
+        let .Some(failed) = read_desks(db, "local") else { assert false; return }
+        assert failed[0].status == "failed"
+        fixture(db, c"INSERT INTO orchestration_v2_projection_runs VALUES ('stop','desk',4,'cancelled','2026-01-05',json_object('startedAt','2026-01-04'))")
+        let .Some(stop) = read_desks(db, "local") else { assert false; return }
+        assert stop[0].status == "cancelled"
+    }
+}
