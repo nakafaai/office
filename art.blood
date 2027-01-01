@@ -1,5 +1,13 @@
 namespace office
 
+// Every desk reserves the same space for a sprite, name and two lines of work.
+pub const PITCH_X:f32=62.0
+pub const PITCH_Y:f32=60.0
+pub const ROOM_W:f32=196.0
+pub const ROOM_H:f32=148.0
+pub const MAP_W:f32=436.0
+pub const MAP_H:f32=320.0
+
 pub fn tile(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, color: u32) {
     let line = ui.canvas.StrokeStyle { width: h, ink: ui.Color.from_rgb(color, 1.0) }
     c.line(ui.canvas.Pt.new(x, y + h * 0.5), ui.canvas.Pt.new(x + w, y + h * 0.5), line)
@@ -21,23 +29,23 @@ priv fn pine(mut c: ui.canvas.Ctx, x: f32, y: f32, u: f32, shade: bool) {
 
 pub fn garden(mut c: ui.canvas.Ctx, margin: f32, u: f32, height: f32, width: f32) {
     tile(mut c,0.0,0.0,width,height,0x75aa60)
-    tile(mut c,margin+177.0*u,0.0,14.0*u,height,0xe9bb76)
-    tile(mut c,0.0,116.0*u,width,12.0*u,0xe9bb76)
+    tile(mut c,margin+211.0*u,0.0,14.0*u,height,0xe9bb76)
+    tile(mut c,0.0,154.0*u,width,12.0*u,0xe9bb76)
     for i in 0..46 {
-        let x = margin + (i*8).to_f32()*u
-        tile(mut c,x,117.0*u,3.0*u,u,0xf8d895)
-        tile(mut c,x+3.0*u,125.0*u,2.0*u,u,0xcb965a)
+        let x = margin + (i*9).to_f32()*u
+        tile(mut c,x,155.0*u,3.0*u,u,0xf8d895)
+        tile(mut c,x+3.0*u,163.0*u,2.0*u,u,0xcb965a)
     }
     for i in 0..29 {
-        tile(mut c,margin+179.0*u,(i*8).to_f32()*u,3.0*u,u,0xffdb94)
-        tile(mut c,margin+186.0*u,(i*8+3).to_f32()*u,2.0*u,u,0xc89055)
+        tile(mut c,margin+213.0*u,(i*11).to_f32()*u,3.0*u,u,0xffdb94)
+        tile(mut c,margin+220.0*u,(i*11+3).to_f32()*u,2.0*u,u,0xc89055)
     }
 }
 
 pub fn orchard(mut c: ui.canvas.Ctx, u: f32, width: f32, side: u64, row: u64) {
     for k in 0..6 {
         let j = row*6+k
-        let y = (j*20+1).to_f32()*u
+        let y = (j*27+1).to_f32()*u
         if j == 6 { continue }
         for layer in 0..2 {
             let xx = 3.0*u + ((j*7)%4).to_f32()*u + layer.to_f32()*16.0*u
@@ -64,11 +72,11 @@ pub fn Stamp.soft(p:Stamp, mut c:ui.canvas.Ctx, x:f32,y:f32,w:f32,h:f32,ink:u32)
 
 pub fn paint_seat(mut c: ui.canvas.Ctx, index: u64, slot:u64, s: Board, u: f32) {
     let n=6*index+slot
-    let x = (13 + (slot % 3)*52).to_f32()*u
-    let y = (23 + (slot / 3)*43).to_f32()*u
+    let x = (19.0 + (slot % 3).to_f32()*PITCH_X)*u
+    let y = (26.0 + (slot / 3).to_f32()*PITCH_Y)*u
     let p=Stamp { x,y,u }
     if n >= s.seats.len() || s.seats[n] == EMPTY {
-        decorate(mut c,p,index,slot)
+        decorate(mut c,Stamp { x,y:y+9.0*u,u },index,slot)
         return
     }
     let a=s.agents[s.seats[n]]
@@ -76,23 +84,13 @@ pub fn paint_seat(mut c: ui.canvas.Ctx, index: u64, slot:u64, s: Board, u: f32) 
         p.soft(mut c,-3.0,0.0,40.0,32.0,0xffcf53)
         p.soft(mut c,-2.0,1.0,38.0,30.0,0xffefb4)
     }
+    p.soft(mut c,-12.0,41.0,58.0,14.0,0xffedc2)
     friend(mut c,p,s.ids[n],running(a.status),s.phase)
     let signal = if running(a.status) { 0x75eb88u32 } else if a.status == "completed" { 0x93d1ffu32 } else { 0xff9868u32 }
     p.soft(mut c,29.0,2.0,5.0,5.0,0x473745)
     p.soft(mut c,30.0,3.0,3.0,3.0,signal)
 }
 
-// The firefly moves above furniture, so every path across the room stays open.
-pub fn firefly(mut c: ui.canvas.Ctx, x: f32, y: f32, u: f32, phase: u64) {
-    let wing = if phase%2 == 0 { 0.0 } else { 2.0*u }
-    tile(mut c,x-6.0*u,y-4.0*u+wing,12.0*u,3.0*u,0x564350)
-    tile(mut c,x-5.0*u,y-4.0*u+wing,10.0*u,2.0*u,0xccfaff)
-    tile(mut c,x-3.0*u,y-5.0*u,6.0*u,8.0*u,0x5d4140)
-    tile(mut c,x-2.0*u,y-4.0*u,4.0*u,6.0*u,0xffce36)
-    tile(mut c,x-2.0*u,y-u,4.0*u,2.0*u,0xfffeae)
-    tile(mut c,x-u,y-4.0*u,u,u,0xfffff8)
-    tile(mut c,x-u,y+4.0*u,2.0*u,2.0*u,0xffffff)
-}
 test "every room and costume fits its own GPU canvas" {
     let c = ui.canvas.Ctx.new(ui.Rect.new(0.0,0.0,640.0,480.0),0)
     for i in 0..4 {

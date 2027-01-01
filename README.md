@@ -1,6 +1,6 @@
 # Office
 
-Explore a pixel-art office populated by your T3 Code threads. Each character represents a real thread. Fly between rooms, meet the crew and open the underlying conversation on Windows or macOS.
+Explore a pixel-art office populated by your T3 Code threads. Each character represents a real thread. Read the task on each desk, select any storey and open the underlying conversation on Windows or macOS.
 
 ## Build and run
 
@@ -16,22 +16,22 @@ blood build --frozen -o office
 ./office
 ```
 
+Point `OFFICE_ASSETS` at the absolute path of this checkout's `assets` directory when running a development build. Packaged installations look under `%LOCALAPPDATA%/Programs/Nakafa Office/assets` or `~/Applications/Office.app/Contents/Resources/assets`. Copy the whole directory, including both font licenses.
+
 On Windows use `-o office.exe` and run `.\office.exe`. The app uses Blood's GPU UI and the system SQLite library. The Windows UI package is experimental.
 
 ## Working in Office
 
-The first floor shows active work, including child threads. A green light marks work in progress, amber signals a waiting or interrupted state, and blue marks a completed run. The floor button cycles through groups of up to 24 desks, with inactive threads in the break room. Room assignments use title keywords and available seats. They are visual groupings, independent of T3 project membership.
+The first floor shows active work, including child threads. A green light marks work in progress, amber signals a waiting or interrupted state, and blue marks a completed run. The tower shows all floors at once, starting at ground level. Each floor holds up to 24 desks. Active and waiting threads occupy the lower floors. The quieter floors above hold other unsettled threads. The green sign and arrow mark the selected floor. Room assignments use title keywords and available seats. They are visual groupings, independent of T3 project membership.
 
 | Control | Action |
 | --- | --- |
 | Click a character or name | Show the current task and run state |
-| WASD or arrow keys | Fly the firefly |
-| Enter | Inspect the nearest desk |
+| Click a floor on the tower | Go directly to that floor |
 | Escape | Close the task note |
 | F | Toggle full screen |
-| Tab | Change floors |
 
-The interface uses Indonesian labels. **Buka T3** sends the selected environment and thread ID to the installed T3 Code desktop app through its registered `t3code` protocol. The app must have access to that environment. Office never falls back to a hosted page. Tasks with a structured T3 plan show completed and total steps. Other tasks show their most recent recorded activity. All status indicators come from T3 and cannot be manually overridden. Nicknames and animal appearances distinguish people on the same floor.
+The interface uses Indonesian labels. **Buka T3 Code** sends the selected environment and thread ID to the installed T3 Code desktop app through its registered `t3code` protocol. The app must have access to that environment. Office never falls back to a hosted page. Tasks with a structured T3 plan show completed and total steps. Other tasks show their most recent recorded activity. All status indicators come from T3 and cannot be manually overridden. Nicknames and animal appearances distinguish people on the same floor.
 
 Office reads the local T3 Code v2 SQLite projections in read-only mode every few seconds. Set `T3CODE_HOME` to select a custom T3 home. This integration depends on T3's internal schema. It was tested against the January 1 nightly build 0.1.19-nightly.20270101.7111. A schema change can make the feed unavailable. The displayed run state is the latest recorded by T3. Keep the T3 server running to receive updates.
 
@@ -50,4 +50,4 @@ The exchange includes task titles, project names, thread and environment IDs, mo
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) covers the application. [Jersey 10](assets/jersey10/OFL.txt) and [Itim](assets/itim/OFL.txt) are distributed under their respective SIL Open Font Licenses.
