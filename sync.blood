@@ -1,0 +1,28 @@
+namespace office
+
+// Explicit, single-peer exchange. Host verification and transport belong to OpenSSH.
+// Only unresolved thread metadata crosses the connection, never chat history.
+pub fn exchange(target: str, identity: str) -> bool needs { Reader, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Fs, std.os.Libc } {
+    if target.len() == 0 || std.text.starts_with(target, "-") { return false }
+    let .Some(rows) = read_agents() else { return false }
+    let snapshot = Snapshot { time: std.time.wall_ns(), agents: move rows }
+    let cmd = std.sys.command(if std.os.windows() { "C:\\Windows\\System32\\OpenSSH\\ssh.exe" } else { "/usr/bin/ssh" })
+    std.sys.arg(mut cmd, "-T")
+    std.sys.arg(mut cmd, "-oBatchMode=yes")
+    std.sys.arg(mut cmd, "-oStrictHostKeyChecking=yes")
+    std.sys.arg(mut cmd, "-oIdentitiesOnly=yes")
+    std.sys.arg(mut cmd, "-oConnectTimeout=5")
+    std.sys.arg(mut cmd, "-oServerAliveInterval=5")
+    std.sys.arg(mut cmd, "-oServerAliveCountMax=2")
+    std.sys.arg(mut cmd, "-i")
+    std.sys.arg(mut cmd, identity)
+    std.sys.arg(mut cmd, target)
+    std.sys.arg(mut cmd, ".local/bin/office --exchange")
+    let .Ok(child) = try std.sys.spawn_stdin(cmd) else { return false }
+    let .Ok(_) = try child.write_all(std.json.encode(snapshot)) else { child.abort(); return false }
+    let .Ok(response) = try child.close() else { return false }
+    if response.stdout.len() > 4194304 { return false }
+    let .Ok(remote) = try std.json.decode<Snapshot>(response.stdout) else { return false }
+    let .Ok(_) = try std.os.replace_file(std.path.join(home(), ".office-peer.json"), std.json.encode(remote), .RenameOnly) else { return false }
+    true
+}

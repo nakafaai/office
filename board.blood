@@ -1,0 +1,188 @@
+namespace office
+
+pub struct Board {
+    agents: Vec<Agent> = []
+    seats: Vec<u64> = []
+    ids: Vec<u64> = []
+    residents: Vec<str> = []
+    selected: str = ""
+    floor: u64 = 0
+    phase: u64 = 0
+    busy: u64 = 0
+    offline: bool = false
+    notice: str = ""
+    player_x: f32 = 184.0
+    player_y: f32 = 122.0
+}
+
+pub const EMPTY: u64 = 99999999
+
+pub fn key_of(a: Agent) -> str { "${a.env}/${a.id}" }
+
+pub fn running(status: str) -> bool {
+    status == "running" || status == "starting" || status == "preparing" || status == "queued"
+}
+
+pub fn seed_for(id: str) -> u64 {
+    let n: u64 = 0
+    let bytes: [u8] = id
+    for b in bytes { n = (n * 131 + b.to_u64()) % 1000000007 }
+    n
+}
+
+pub fn first_name(id: u64) -> str {
+    let names: Vec<str> = ["Milo","Luna","Kai","Sora","Nina","Pip","Maya","Theo","Ruby","Nora","Leo","Cleo","Finn","Ivy","Rafi","Daisy",
+        "Yuki","Hazel","Luca","Olive","Mika","Juno","Remy","Iris","Kiko","Hana","Arlo","Lily","Ollie","Tara","Tomo","Ella",
+        "Kira","Ben","Uma","Zara","Rio","Abel","Momo","Elsa","Noah","Koko","Aria","Joey","Pia","Rin","Lola","Indy",
+        "Niko","Faye","Hugo","Mochi","Eli","Vivi","Otto","Poppy","Alma","Jade","Rey","Rose","Sam","Wren","Mila","Bea"]
+    names[id % names.len()].clone()
+}
+
+pub fn clip(t: str, limit: u64) -> str {
+    let clean = std.text.replace(std.text.replace(t, "\n", " "), "\r", " ")
+    if clean.len() <= limit { return clean }
+    let b: [u8] = clean
+    let end = limit
+    while end > 0 && b[end] >= 128 && b[end] < 192 { end -= 1 }
+    let prefix = std.text.from_utf8_slice(b[0..end]) ?? ""
+    "$prefix…"
+}
+
+priv fn division(a: Agent) -> u64 {
+    let t = std.text.ascii_lower_str(a.title)
+    if std.text.contains(t, "film") || std.text.contains(t, "episode") || std.text.contains(t, "shot") { return 0 }
+    if std.text.contains(t, "engine") || std.text.contains(t, "fix") || std.text.contains(t, "build") || std.text.contains(t, "code") || std.text.contains(t, "floki") { return 1 }
+    if std.text.contains(t, "test") || std.text.contains(t, "check") || std.text.contains(t, "audit") || std.text.contains(t, "verif") || std.text.contains(t, "review") { return 2 }
+    3
+}
+
+pub fn floor_count(s: Board) -> u64 {
+    let live = (s.busy + 23) / 24
+    let rest = (s.agents.len() - s.busy + 23) / 24
+    if live + rest == 0 { return 1 }
+    live + rest
+}
+
+pub fn arrange(mut s: Board) {
+    let ordered: Vec<u64> = []
+    for i in 0..s.agents.len() {
+        if running(s.agents[i].status) || s.agents[i].status == "waiting" { ordered.push(i) }
+    }
+    s.busy = ordered.len()
+    for i in 0..s.agents.len() {
+        if !running(s.agents[i].status) && s.agents[i].status != "waiting" { ordered.push(i) }
+    }
+    if s.floor >= floor_count(s) { s.floor = 0 }
+    // Each floor has its own set of distinct names and models.
+    let live = (s.busy + 23) / 24
+    let start = if s.floor < live { s.floor * 24 } else { s.busy + (s.floor - live) * 24 }
+    let end = if s.floor < live { s.busy } else { ordered.len() }
+    let seats: Vec<u64> = []
+    let ids: Vec<u64> = []
+    for _i in 0..24 { seats.push(EMPTY); ids.push(EMPTY) }
+    let residents: Vec<str> = []
+    for _slot in 0..24 { residents.push("") }
+    let has_selection = false
+
+    for k in 0..24 {
+        if start + k >= end { break }
+        let i = ordered[start + k]
+        let group = division(s.agents[i])
+        let key = key_of(s.agents[i])
+        let seed = seed_for(key)
+        let identity = seed % 64
+        for offset in 0..64 {
+            let choice = (seed + offset) % 64
+            let used = false
+            for other in ids {
+                if other != EMPTY && (other == choice || (offset < 16 && other % 16 == choice % 16)) { used = true }
+            }
+            if !used { identity = choice; break }
+        }
+        for old in 0..s.residents.len() {
+            if s.residents[old] == key {
+                let taken = false
+                for other in ids { if other == s.ids[old] { taken = true } }
+                if !taken { identity = s.ids[old] }
+                break
+            }
+        }
+        let order: Vec<u64> = [1,3,5,0,2,4]
+        for offset in 0..24 {
+            let spot = ((group + offset / 6) % 4) * 6 + order[offset % 6]
+            if seats[spot] == EMPTY {
+                seats[spot] = i
+                ids[spot] = identity
+                residents[spot] = key.clone()
+                if s.selected == key { has_selection = true }
+                break
+            }
+        }
+    }
+    if !has_selection { s.selected = "" }
+    s.seats = move seats
+    s.ids = move ids
+    s.residents = move residents
+}
+
+pub fn seat_x(n: u64) -> f32 { 40.0 + ((n / 6) % 2).to_f32() * 184.0 + (n % 3).to_f32() * 52.0 }
+pub fn seat_y(n: u64) -> f32 { 50.0 + (n / 12).to_f32() * 124.0 + ((n / 3) % 2).to_f32() * 43.0 }
+
+pub fn nearest(s: Board) -> u64 {
+    let best = EMPTY
+    let distance: f32 = 1000000.0
+    for n in 0..s.seats.len() {
+        if s.seats[n] == EMPTY { continue }
+        let x = s.player_x - seat_x(n)
+        let y = s.player_y - seat_y(n)
+        if x*x + y*y < distance { best = n; distance = x*x + y*y }
+    }
+    best
+}
+
+test "limits preserve utf8" {
+    assert clip("A犬B", 2) == "A…"
+    assert clip("AB", 2) == "AB"
+}
+
+test "different people never share a visible name" {
+    for i in 0..64 { for j in 0..i { assert first_name(i) != first_name(j) } }
+}
+
+test "a full floor has distinct names, real work first and no lost seats" {
+    let board = Board {}
+    for i in 0..37 {
+        board.agents.push(Agent {
+            id: "agent-$i", env: "local", project: "Test", title: "Test", model: "model",
+            provider: "provider", status: if i < 10 { "completed" } else { "running" },
+            activity: "/", progress: "0/0", step: "", updated: "", machine: "PC", parent: ""
+        })
+    }
+    arrange(mut board)
+    let original_ids = board.ids.clone()
+    arrange(mut board)
+    for i in 0..24 { assert board.ids[i] == original_ids[i] }
+    assert board.busy == 27
+    assert floor_count(board) == 3
+    let seen: Vec<u64> = []
+    for f in 0..3 {
+        board.floor = f
+        arrange(mut board)
+        for i in 0..24 {
+            let item = board.seats[i]
+            if item == EMPTY { continue }
+            assert (item < 10) == (f == 2)
+            for prev in seen { assert item != prev }
+            for j in 0..i { assert board.ids[i] != board.ids[j] }
+            seen.push(item)
+        }
+    }
+    assert seen.len() == 37
+}
+
+test "empty office is navigable" {
+    let board = Board {}
+    arrange(mut board)
+    assert nearest(board) == EMPTY
+    assert floor_count(board) == 1
+}

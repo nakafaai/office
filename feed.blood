@@ -1,0 +1,60 @@
+namespace office
+
+// Both supported targets use 64-bit SQLite handles. No extension loading or write operations.
+extern service Reader {
+    fn open(path: std.ffi.CStr, mut db: u64, flags: i32, vfs: u64) -> i32 = "sqlite3_open_v2"
+    fn prepare(db: u64, sql: std.ffi.CStr, n: i32, mut stmt: u64, tail: u64) -> i32 = "sqlite3_prepare_v2"
+    fn step(stmt: u64) -> i32 = "sqlite3_step"
+    fn column(stmt: u64, i: i32) -> Option<std.ffi.CStr> = "sqlite3_column_text"
+    fn finish(stmt: u64) -> i32 = "sqlite3_finalize"
+    fn close(db: u64) -> i32 = "sqlite3_close"
+}
+
+@derive(std.Json)
+pub struct Agent {
+    id: str, title: str, project: str, provider: str, model: str, status: str,
+    parent: str, updated: str, machine: str, env: str, activity: str, progress: str, step: str
+}
+
+priv fn field_at(stmt: u64, index: i32) -> str needs { Reader } {
+    let .Some(s) = Reader.column(stmt, index) else { return "" }
+    s.to_str() ?? ""
+}
+
+pub fn home() -> str needs { std.sys.Env } {
+    std.sys.Env.var("USERPROFILE") ?? (std.sys.Env.var("HOME") ?? "")
+}
+
+pub fn read_agents() -> Option<Vec<Agent>> needs { Reader, std.sys.Env, std.sys.Fs } {
+    let root = std.path.join(std.sys.Env.var("T3CODE_HOME") ?? std.path.join(home(), ".t3"), "userdata")
+    let env = std.text.trim(std.sys.Fs.read_text(std.path.join(root, "environment-id")) ?? "")
+    if env.len() != 36 { return .None }
+    let file = std.path.join(root, "statev2.sqlite")
+    let db: u64 = 0
+    provide { std.mem.Arena } {
+        let .Ok(path) = try std.ffi.CStr.from_str(file) else { return .None }
+        let code = Reader.open(path, mut db, 1, 0)
+        if code != 0 {
+            if db != 0 { let _ = Reader.close(db) }
+            return .None
+        }
+    }
+    defer { let _ = Reader.close(db) }
+    let stmt: u64 = 0
+    let query = c"SELECT t.thread_id,t.title,p.title,t.provider_instance_id,json_extract(t.payload_json,'$.modelSelection.model'),coalesce(r.status,'idle'),json_extract(t.payload_json,'$.lineage.parentThreadId'),coalesce(item.updated_at,t.updated_at),coalesce(item.type,'')||'/'||coalesce(item.status,''),(SELECT count(CASE WHEN json_extract(j.value,'$.status')='completed' THEN 1 END)||'/'||count(*) FROM json_each(plan.payload_json,'$.steps') j),(SELECT substr(json_extract(j.value,'$.text'),1,160) FROM json_each(plan.payload_json,'$.steps') j WHERE json_extract(j.value,'$.status') IN ('running','in_progress') LIMIT 1) FROM orchestration_v2_projection_threads t LEFT JOIN projection_projects p USING(project_id) LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id=t.thread_id AND r.ordinal=(SELECT max(s.ordinal) FROM orchestration_v2_projection_runs s WHERE s.thread_id=t.thread_id) LEFT JOIN orchestration_v2_projection_plans plan ON plan.rowid=(SELECT pl.rowid FROM orchestration_v2_projection_plans pl WHERE pl.run_id=r.run_id ORDER BY pl.rowid DESC LIMIT 1) LEFT JOIN orchestration_v2_projection_turn_items item ON item.rowid=(SELECT it.rowid FROM orchestration_v2_projection_turn_items it WHERE it.run_id=r.run_id ORDER BY it.ordinal DESC LIMIT 1) WHERE t.archived_at IS NULL AND t.deleted_at IS NULL AND (json_extract(t.payload_json,'$.settledAt') IS NULL OR r.status IN ('running','waiting','preparing','queued','starting')) ORDER BY t.created_at,t.thread_id"
+    if Reader.prepare(db, query, -1, mut stmt, 0) != 0 { return .None }
+    defer { let _ = Reader.finish(stmt) }
+    let out: Vec<Agent> = []
+    loop {
+        let code = Reader.step(stmt)
+        if code == 101 { return .Some(move out) }
+        if code != 100 { return .None }
+        out.push(Agent {
+            id: field_at(stmt, 0), title: field_at(stmt, 1), project: field_at(stmt, 2),
+            provider: field_at(stmt, 3), model: field_at(stmt, 4), status: field_at(stmt, 5),
+            parent: field_at(stmt, 6), updated: field_at(stmt, 7),
+            machine: if std.os.macos() { "Mac" } else { "PC" }, env: env.clone(),
+            activity: field_at(stmt, 8), progress: field_at(stmt, 9), step: field_at(stmt, 10)
+        })
+    }
+}

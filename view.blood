@@ -1,0 +1,148 @@
+namespace office
+
+priv fn color(value: u32) -> ui.Color { ui.Color.from_rgb(value, 1.0) }
+priv fn text(mut v: ui.View<Msg>, key: str, t: str, ink: u32, size: f32) {
+    v.text(key, t, v.style(ui.Style { color: .Some(color(ink)), font: ui.Font { size_pt: size } }))
+}
+priv fn button(mut v: ui.View<Msg>, key: str, name: str, move msg: Msg) {
+    let st = v.style(ui.Style { pad: ui.Insets.all(8.0), radius: 5.0, bg: .Some(color(0x71463a)), color: .Some(color(0xffedc4)), hover_bg: .Some(color(0x956048)), font: ui.Font { size_pt: 14.0 } })
+    v.button_styled(key, name, st, move msg)
+}
+
+priv fn title_of(index: u64) -> str {
+    match index { 0 => "Studio Film", 1 => "Bengkel", 2 => "Ruang Riset", _ => "Kreasi" }
+}
+
+priv fn draw_room(mut v: ui.View<Msg>, s: Board, index: u64, u: f32) {
+    let box = ui.Box { w: .Fixed { pt: 164.0*u }, h: .Fixed { pt: 110.0*u } }
+    v.stack("room-$index", box) { mut v =>
+        v.canvas("scene",ui.Size { w: 164.0*u, h: 110.0*u }) { mut c, _ =>
+            room(mut c,index,u)
+        }
+        for slot in 0..6 {
+            v.canvas("seat-$slot",ui.Size { w: 164.0*u, h: 110.0*u }) { mut c, _ =>
+                paint_seat(mut c,index,slot,s,u)
+            }
+        }
+        v.col("signs",ui.Box { align: .Center, ..box }) { mut v =>
+            v.row("title",ui.Box { h: .Fixed { pt: 22.0*u }, align: .Center, justify: .Center }) { mut v =>
+                text(mut v,"room-name",title_of(index),0x553832,5.55*u)
+            }
+            for row in 0..2 {
+                v.row("line-$row",ui.Box { h: .Fixed { pt: 43.0*u }, justify: .Center }) { mut v =>
+                    for col in 0..3 {
+                        let spot = 6*index + 3*row + col
+                        v.col("desk-$col",ui.Box { w: .Fixed { pt: 52.0*u }, h: .Fixed { pt: 43.0*u }, align: .Center }) { mut v =>
+                            if spot < s.seats.len() && s.seats[spot] != EMPTY {
+                                let key = key_of(s.agents[s.seats[spot]])
+                                v.on_click(Msg.Pick { key: key.clone() })
+                                v.spacer("air",.Hug,.Fixed { pt: 31.0*u })
+                                let sel = s.selected == key
+                                let st = v.style(ui.Style { font: ui.Font { size_pt: 5.1*u, align: .Center }, bg: .Some(color(if sel { 0xffd566 } else { 0x503943 })), color: .Some(color(if sel { 0x503943 } else { 0xfff4cd })), hover_bg: .Some(color(0x986346)), radius: 2.0*u })
+                                v.button_box("name",first_name(s.ids[spot]),.Fixed { pt: 32.0*u },.Fixed { pt: 9.0*u },st,Msg.Pick { key })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn campus(mut v: ui.View<Msg>, s: Board, w: f32, u: f32) {
+    let margin = (w-368.0*u)*0.5
+    let box = ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 244.0*u } }
+    v.stack("campus",box) { mut v =>
+        v.canvas("garden",ui.Size { w, h: 244.0*u }) { mut c, _ => garden(mut c,margin,u,244.0*u,w) }
+        for n in 0..4 {
+            v.canvas("trees-$n",ui.Size { w, h: 244.0*u }) { mut c, _ => orchard(mut c,u,w,n/2,n%2) }
+        }
+        v.col("village",ui.Box { gap: 14.0*u, justify: .Center, ..box }) { mut v =>
+            for row in 0..2 {
+                v.row("row-$row",ui.Box { gap: 20.0*u, justify: .Center }) { mut v =>
+                    draw_room(mut v,s,row*2,u)
+                    draw_room(mut v,s,row*2+1,u)
+                }
+            }
+        }
+        v.canvas("guide",ui.Size { w, h: 244.0*u }) { mut c, _ =>
+            firefly(mut c,margin+s.player_x*u,s.player_y*u,u,s.phase)
+        }
+    }
+}
+
+priv fn activity(a: Agent) -> str {
+    if a.status == "completed" { return "Run selesai" }
+    if a.status == "failed" { return "Run gagal" }
+    if a.status == "waiting" { return "Menunggu respons" }
+    if !running(a.status) { return a.status.clone() }
+    match a.activity {
+        "command_execution/running" => "Menjalankan perintah"
+        "file_change/running" => "Mengedit berkas"
+        "web_search/running" => "Mencari sumber"
+        "dynamic_tool/running" => "Memakai alat"
+        "subagent/running" => "Bekerja bersama subagen"
+        "reasoning/running" => "Menganalisis"
+        "assistant_message/running" => "Menulis jawaban"
+        _ => "Sedang bekerja"
+    }
+}
+
+priv fn journal(mut v: ui.View<Msg>, s: Board, w: f32) {
+    for n in 0..s.seats.len() {
+        let i = s.seats[n]
+        if i == EMPTY || key_of(s.agents[i]) != s.selected { continue }
+        let a = s.agents[i]
+        let detail = if a.step == "" { a.title.clone() } else { a.step.clone() }
+        let progress = if a.progress != "0/0" && a.progress != "" { "  •  ${a.progress} langkah" } else { "" }
+        v.col("note",ui.Box { gap: 3.0, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+            text(mut v,"who","${first_name(s.ids[n])}   /   ${a.machine}   /   ${a.provider}   •   ${activity(a)}$progress",0x664035,14.0)
+            text(mut v,"what",clip(detail,if w > 1000.0 { 86 } else { 45 }),0x392937,17.0)
+            text(mut v,"where",clip("${a.project}   •   ${a.model}    ${s.notice}",75),0x76513e,12.0)
+        }
+        button(mut v,"open","Buka T3",.Open)
+        button(mut v,"close","Tutup",.Dismiss)
+        return
+    }
+    text(mut v,"tip",if s.offline { "Data T3 tidak tersedia. Tampilan terakhir." } else { "Klik teman untuk melihat pekerjaannya" },0x513238,16.0)
+    v.spacer("gap",.Fill,.Hug)
+    if w >= 800.0 { text(mut v,"keys","WASD  Terbang      Enter  Sapa      F  Layar penuh",0x75513f,14.0) }
+}
+
+priv fn controls(mut v: ui.View<Msg>) {
+    v.key(.Escape,ui.Mods {},.Dismiss)
+    v.key(.Enter,ui.Mods {},.Visit)
+    v.key(.Char { ch: 102 },ui.Mods {},.Full)
+    v.key(.Tab,ui.Mods {},.Turn)
+    v.key(.Left,ui.Mods {},.Step { x: -9.0, y: 0.0 })
+    v.key(.Right,ui.Mods {},.Step { x: 9.0, y: 0.0 })
+    v.key(.Up,ui.Mods {},.Step { x: 0.0, y: -9.0 })
+    v.key(.Down,ui.Mods {},.Step { x: 0.0, y: 9.0 })
+    v.key(.Char { ch: 97 },ui.Mods {},.Step { x: -9.0, y: 0.0 })
+    v.key(.Char { ch: 100 },ui.Mods {},.Step { x: 9.0, y: 0.0 })
+    v.key(.Char { ch: 119 },ui.Mods {},.Step { x: 0.0, y: -9.0 })
+    v.key(.Char { ch: 115 },ui.Mods {},.Step { x: 0.0, y: 9.0 })
+}
+
+pub fn draw(_window: u64, s: Board, mut v: ui.View<Msg>) {
+    let w = v.width()
+    let h = v.height()
+    let candidate = (h-138.0)/244.0
+    let u = if candidate < 0.5 { 0.5 } else if candidate*368.0 > w { w/368.0 } else { candidate }
+    v.col("office",ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(color(0x75aa60)) }) }) { mut v =>
+        controls(mut v)
+        v.row("roof",ui.Box { h: .Fixed { pt: 52.0 }, align: .Center, gap: 12.0, pad: ui.Insets.all(9.0), style: v.style(ui.Style { bg: .Some(color(0x47343e)) }) }) { mut v =>
+            text(mut v,"logo","  Kantor Kita",0xffde8c,20.0)
+            if w > 720.0 {
+                text(mut v,"count",if s.floor*24 < s.busy { "${s.busy} sedang bertugas" } else { "Ruang istirahat" },0xfff1cf,14.0)
+            }
+            v.spacer("gap",.Fill,.Hug)
+            if floor_count(s) > 1 { button(mut v,"lift","Lantai ${s.floor+1} / ${floor_count(s)}   >",.Turn) }
+            button(mut v,"full","Layar penuh",.Full)
+        }
+        v.col("world",ui.Box { h: .Fill, justify: .Center }) { mut v => campus(mut v,s,w,u) }
+        v.row("journal",ui.Box { h: .Fixed { pt: 86.0 }, align: .Center, gap: 12.0, pad: ui.Insets.all(12.0), style: v.style(ui.Style { bg: .Some(color(0xffe6b2)), border: .Some(color(0x9b6244)), border_w: 3.0 }) }) { mut v =>
+            journal(mut v,s,w)
+        }
+    }
+}

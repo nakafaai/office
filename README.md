@@ -1,0 +1,53 @@
+# Office
+
+Explore a pixel-art office populated by your T3 Code threads. Each character represents a real thread. Fly between rooms, meet the crew and open the underlying conversation on Windows or macOS.
+
+## Build and run
+
+Use [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26) and the [native UI prerequisites](https://github.com/anomalyco/blood/blob/v0.0.26/pkg/ui/README.md) for your platform. On Windows install the Windows SDK, Visual C++ build tools, LLVM and LLD. On Apple silicon install Xcode Command Line Tools.
+
+```sh
+blood pkg fetch
+blood check --frozen
+blood lint --frozen
+blood test --frozen
+blood build --frozen -o office
+./office --check
+./office
+```
+
+On Windows use `-o office.exe` and run `.\office.exe`. The app uses Blood's GPU UI and the system SQLite library. The Windows UI package is experimental.
+
+## Working in Office
+
+The first floor shows active work, including child threads. A green light marks work in progress, amber signals a waiting or interrupted state, and blue marks a completed run. The floor button cycles through groups of up to 24 desks, with inactive threads in the break room. Room assignments use title keywords and available seats. They are visual groupings, independent of T3 project membership.
+
+| Control | Action |
+| --- | --- |
+| Click a character or name | Show the current task and run state |
+| WASD or arrow keys | Fly the firefly |
+| Enter | Inspect the nearest desk |
+| Escape | Close the task note |
+| F | Toggle full screen |
+| Tab | Change floors |
+
+The interface uses Indonesian labels. **Buka T3** opens the hosted thread link. Tasks with a structured T3 plan show completed and total steps. Other tasks show their most recent recorded activity. All status indicators come from T3 and cannot be manually overridden. Nicknames and animal appearances distinguish people on the same floor.
+
+Office reads the local T3 Code v2 SQLite projections in read-only mode every few seconds. Set `T3CODE_HOME` to select a custom T3 home. This integration depends on T3's internal schema. It was tested against the January 1 nightly build 0.1.19-nightly.20270101.7111. A schema change can make the feed unavailable. The displayed run state is the latest recorded by T3. Keep the T3 server running to receive updates.
+
+## Optional two-device view
+
+Use this only between accounts you control. The initiating machine needs OpenSSH, a verified host key and an existing non-interactive SSH identity. Install the peer binary at `.local/bin/office` under the remote user's home on macOS. Run the following on the initiating machine, replacing the host and key with your own.
+
+```sh
+./office --sync user@host /path/to/identity
+./office --watch user@host /path/to/identity
+```
+
+The first command exchanges one pair of snapshots. The second keeps the exchange running at 12-second intervals while the connection works. Stop it to end synchronization. Remote data drops out of the view after 45 seconds. Keep both clocks in sync.
+
+The exchange includes task titles, project names, thread and environment IDs, model, provider, run status, parent thread IDs, activity type, current plan step, step counts and update times. It excludes message bodies and credentials. Treat titles as sensitive. The most recent peer snapshot remains in `~/.office-peer.json` until replaced or deleted. The `--snapshot` diagnostic prints local metadata to standard output. Avoid sharing its output publicly.
+
+## License
+
+[MIT](LICENSE)
