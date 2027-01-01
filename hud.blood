@@ -10,6 +10,7 @@ pub fn caption(mut v: ui.View<Msg>, key:str, label:str, ink:u32, size:f32, w:f32
     v.text_box(key,label,.Fixed { pt: w },.Fixed { pt: h },st)
 }
 
+@derive(Copy)
 priv enum Badge { Full, Close, Open }
 
 priv fn badge_art(mut c:ui.canvas.Ctx, u:f32, w:f32, kind:Badge, lit:bool) {

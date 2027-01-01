@@ -43,9 +43,20 @@ priv fn thread_link(env: str, id: str) -> Option<str> {
     .Some("t3code://threads/${env}/$segment")
 }
 
-priv fn open_agent(a: Agent) -> bool needs { std.sys.Process } {
+extern service DesktopShell {
+    fn open(owner:u64,verb:std.ffi.CStr,uri:std.ffi.CStr,args:u64,cwd:u64,show:i32) -> i64 = "ShellExecuteA"
+}
+
+priv fn open_agent(a: Agent) -> bool needs { std.sys.Process, DesktopShell } {
     let .Some(link) = thread_link(a.env,a.id) else { return false }
-    let cmd = std.sys.command(if std.os.macos() { "/usr/bin/open" } else { "C:\\Windows\\explorer.exe" })
+    if std.os.windows() {
+        // thread_link produces only ASCII, including the escaped path segment.
+        provide { std.mem.Arena } {
+            let .Ok(uri) = try std.ffi.CStr.from_str(link) else { return false }
+            return DesktopShell.open(0,c"open",uri,0,0,1)>32
+        }
+    }
+    let cmd=std.sys.command("/usr/bin/open")
     std.sys.arg(mut cmd,link)
     cmd.timeout_ns = 4000000000
     let result: Option<std.sys.Output> = try std.sys.Process.run(cmd)
@@ -53,7 +64,7 @@ priv fn open_agent(a: Agent) -> bool needs { std.sys.Process } {
     true
 }
 
-priv fn update(mut s: Board, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Reader, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+priv fn update(mut s: Board, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Reader, DesktopShell, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock } {
     match move msg {
         .Tick => {
             s.phase = (s.phase + 1) % 16
@@ -89,9 +100,17 @@ priv fn windows(_s: Board, mut sh: ui.app.Shell<u64, Msg>) {
     sh.every("sync", std.time.millis(220), .Tick)
 }
 
+priv fn update_cursor(mut runner:ui.app.Runner<u64,Msg>) needs { ui.WindowHost } {
+    let .Some(index)=runner.find_slot(1) else { return }
+    let .Some(slot)=runner.take_slot(index) else { return }
+    defer runner.restore_slot(index,move slot)
+    let hover=slot.session.scene.hovered()
+    let _=slot.sh.set_cursor(if hover.is_none() { .Default } else { .Pointer })
+}
+
 pub fn main() -> u8 {
     provide { std.sys.Host } {
-        provide { Reader, ui.WindowHost, std.os.Libc } {
+        provide { Reader, DesktopShell, ui.WindowHost, std.os.Libc } {
             let args = std.os.args()
             let s = Board {}
             if args.len() == 3 && (args[0] == "--sync" || args[0] == "--watch") {
@@ -129,7 +148,7 @@ pub fn main() -> u8 {
             let assets = std.sys.Env.var("OFFICE_ASSETS") ?? installed
             r.font(16,std.path.join(assets,"jersey10/Jersey10-Regular.ttf"))
             r.font(17,std.path.join(assets,"itim/Itim-Regular.ttf"))
-            while r.next(mut s, windows, draw, { mut state, move msg, mut cmds => update(mut state, move msg, mut cmds) }) {}
+            while r.next(mut s, windows, draw, { mut state, move msg, mut cmds => update(mut state, move msg, mut cmds) }) { update_cursor(mut r) }
             if r.open_error_count() > 0 { return 2 }
             0
         }
