@@ -32,9 +32,9 @@ blood build --frozen -o office
 
 Office reads the local T3 Code v2 SQLite projections in read-only mode every few seconds. The feed depends on T3 Code's internal schema. If `--check` fails, check the T3 home directory and server version. A fresh profile needs a T3 Code session before a database exists.
 
-Only unsettled threads and ongoing runs appear. A desk follows the active run, even if a newer request has already finished or been cancelled. Waiting runs take priority over queued work. Once work stops, the desk skips requests cancelled before they started while an earlier run was still in progress.
+Office shows unsettled threads and ongoing work. Each badge follows the thread status reported by T3 Code. A newer queued request or cancellation cannot hide an active run. The card reads activity and plan steps from that run.
 
-The card shows activity and plan steps from the same run as the desk. **Working** means the run is active without a more specific activity. Threads without a project share the General room.
+A thread can still be **Waiting** after a run finishes. Office checks PR watches, awaited monitors, subagents and other pending tasks. A command running independently does not by itself keep a thread waiting. A failed run stays **Failed** while background work is pending. Threads without a project share the General room.
 
 The **Open T3 Code** button uses the registered `t3code` protocol. The desktop app needs access to the selected environment. On Windows, Office clears its inherited `ELECTRON_RUN_AS_NODE` flag before handing off the link.
 
