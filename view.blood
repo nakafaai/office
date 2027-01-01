@@ -33,7 +33,7 @@ priv fn draw_room(mut v: ui.View<Msg>, s: Board, index: u64, u: f32) {
                                 let st = v.style(ui.Style { font: ui.Font.aligned(6.7*u,16,.Center), bg: .Some(color(if sel { 0xffd566 } else { 0x503943 })), color: .Some(color(if sel { 0x503943 } else { 0xfff4cd })), hover_bg: .Some(color(0x986346)), radius: 2.0*u })
                                 v.button_box("name",first_name(s.ids[spot]),.Fixed { pt: 34.0*u },.Fixed { pt: 9.0*u },st,Msg.Pick { key })
                                 let a=s.agents[s.seats[spot]]
-                                let summary=if a.title!="" { a.title.clone() } else if a.step!="" { a.step.clone() } else { activity(a) }
+                                let summary=if a.title!="" { a.title.clone() } else if a.step!="" { a.step.clone() } else { activity(a,s.indonesian) }
                                 desk_task(mut v,summary,u)
                             }
                         }
@@ -56,7 +56,7 @@ priv fn campus(mut v: ui.View<Msg>, s: Board, w: f32, u: f32) {
         }
         v.col("village",ui.Box { gap: 14.0*u, justify: .Center, ..box }) { mut v =>
             let (start,end)=floor_span(s,s.floor)
-            if end==start { caption(mut v,"empty",if s.offline { "T3 terputus" } else { "Kantor sedang sepi" },0x513744,10.0*u,130.0*u,18.0*u) }
+            if end==start { caption(mut v,"empty",tr(s.indonesian,"No threads yet","Kantor sedang sepi"),0x513744,10.0*u,130.0*u,18.0*u) }
             for row in 0..2 {
                 if start+row*2>=end { break }
                 v.row("row-$row",ui.Box { w:.Fill,gap:20.0*u,justify:.Center }) { mut v =>
@@ -65,26 +65,6 @@ priv fn campus(mut v: ui.View<Msg>, s: Board, w: f32, u: f32) {
                 }
             }
         }
-    }
-}
-
-pub fn activity(a: Agent) -> str {
-    if a.status == "completed" { return "Selesai" }
-    if a.status == "failed" { return "Gagal" }
-    if a.status == "waiting" { return "Menunggu respons" }
-    if a.status=="idle" { return "Istirahat" }
-    if a.status=="interrupted" || a.status=="cancelled" { return "Terhenti" }
-    if a.status=="queued" { return "Dalam antrean" }
-    if !running(a.status) { return a.status.clone() }
-    match a.activity {
-        "command_execution/running" => "Menjalankan perintah"
-        "file_change/running" => "Mengedit berkas"
-        "web_search/running" => "Mencari sumber"
-        "dynamic_tool/running" => "Memakai alat"
-        "subagent/running" => "Bekerja bersama subagen"
-        "reasoning/running" => "Menganalisis"
-        "assistant_message/running" => "Menulis jawaban"
-        _ => "Sedang bekerja"
     }
 }
 

@@ -1,0 +1,57 @@
+namespace office
+
+// Local UI preference only. Never translate or rewrite T3's own data.
+pub fn tr(id:bool,en:str,indo:str) -> str {
+    if id { indo.clone() } else { en.clone() }
+}
+
+priv fn language_path() -> str needs { std.sys.Env } {
+    std.path.join(home(),".nakafa-office-language")
+}
+
+pub fn load_language() -> bool needs { std.sys.Env,std.sys.Fs } {
+    std.text.trim(std.sys.Fs.read_text(language_path()) ?? "")=="id"
+}
+
+pub fn save_language(id:bool) -> bool needs { std.sys.Env,std.sys.Fs,std.os.Libc } {
+    let .Ok(_) = try std.os.replace_file(language_path(),if id { "id" } else { "en" },.RenameOnly) else { return false }
+    true
+}
+
+pub fn activity(a: Agent,id:bool) -> str {
+    match a.status {
+        "completed" => return tr(id,"Done","Selesai")
+        "failed" => return tr(id,"Failed","Gagal")
+        "waiting" => return tr(id,"Waiting for a reply","Menunggu respons")
+        "idle" => return tr(id,"Resting","Istirahat")
+        "cancelled" | "interrupted" => return tr(id,"Stopped","Terhenti")
+        "queued" => return tr(id,"Queued","Dalam antrean")
+        "starting" | "preparing" => return tr(id,"Getting ready","Bersiap")
+        "running" => ()
+        _ => return a.status.clone()
+    }
+    match a.activity {
+        "command_execution/running" => tr(id,"Running a command","Menjalankan perintah")
+        "file_change/running" => tr(id,"Editing files","Mengedit berkas")
+        "web_search/running" => tr(id,"Researching","Mencari sumber")
+        "dynamic_tool/running" => tr(id,"Using a tool","Memakai alat")
+        "subagent/running" => tr(id,"Working with a team","Bekerja bersama subagen")
+        "reasoning/running" => tr(id,"Analyzing","Menganalisis")
+        "assistant_message/running" => tr(id,"Writing a reply","Menulis jawaban")
+        _ => tr(id,"Working","Sedang bekerja")
+    }
+}
+
+test "the default is English and switching languages preserves the live desk" {
+    let s=Board {}
+    s.agents.push(Agent { id:"x",env:"here",project:"No project",title:"Judul T3",model:"model",provider:"test",status:"running",activity:"file_change/running",progress:"",step:"",parent:"",updated:"",machine:"PC" })
+    arrange(mut s)
+    assert !s.indonesian && s.rooms[0].name=="General"
+    assert activity(s.agents[0],s.indonesian)=="Editing files"
+    let before=s.ids.clone()
+    s.indonesian=true
+    arrange(mut s)
+    assert s.rooms[0].name=="Umum" && s.agents[0].title=="Judul T3"
+    assert activity(s.agents[0],s.indonesian)=="Mengedit berkas"
+    for i in 0..24 { assert before[i]==s.ids[i] }
+}

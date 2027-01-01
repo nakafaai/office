@@ -65,26 +65,26 @@ pub fn meadow(mut v:ui.View<Msg>,w:f32,h:f32,u:f32,phase:u64) {
         v.canvas("grass-$band",area) { mut c,_ => wildflowers(mut c,w,h,u,band) }
     }
     for part in 0..3 {
-    v.canvas("walk-$part",area) { mut c,_ =>
-        let middle=w*0.5+44.0*u
-        if part==0 {
-        patch(mut c,middle-7.0*u,0.0,14.0*u,h,0xe9bb76)
-        patch(mut c,65.0*u,h*0.5-6.0*u,w-65.0*u,12.0*u,0xe9bb76)
-        } else {
-            let side=part-1
-            let y=if side==0 { 1.0*u } else { h-15.0*u }
-            for j in 0..10 {
-                let x=(94.0+j.to_f32()*44.0)*u
-                if x<middle+12.0*u && x+45.0*u>middle-12.0*u { continue }
-                let p=Stamp { terrain:true, x,y,u }
-                p.put(mut c,0.0,6.0,45.0,3.0,0x89503c)
-                p.put(mut c,0.0,6.0,45.0,1.0,0xffc268)
-                p.soft(mut c,1.0,2.0,5.0,11.0,0x754841)
-                p.put(mut c,2.0,3.0,3.0,8.0,0xd78c4d)
-                p.put(mut c,2.0,3.0,3.0,2.0,0xffdb85)
+        v.canvas("walk-$part",area) { mut c,_ =>
+            let middle=w*0.5+44.0*u
+            if part==0 {
+                patch(mut c,middle-7.0*u,0.0,14.0*u,h,0xe9bb76)
+                patch(mut c,65.0*u,h*0.5-6.0*u,w-65.0*u,12.0*u,0xe9bb76)
+            } else {
+                let side=part-1
+                let y=if side==0 { 1.0*u } else { h-15.0*u }
+                for j in 0..10 {
+                    let x=(94.0+j.to_f32()*44.0)*u
+                    if x<middle+12.0*u && x+45.0*u>middle-12.0*u { continue }
+                    let p=Stamp { terrain:true, x,y,u }
+                    p.put(mut c,0.0,6.0,45.0,3.0,0x89503c)
+                    p.put(mut c,0.0,6.0,45.0,1.0,0xffc268)
+                    p.soft(mut c,1.0,2.0,5.0,11.0,0x754841)
+                    p.put(mut c,2.0,3.0,3.0,8.0,0xd78c4d)
+                    p.put(mut c,2.0,3.0,3.0,2.0,0xffdb85)
+                }
             }
         }
-    }
     }
     v.canvas("pond",area) { mut c,_ => pond(mut c,Stamp { terrain:true, x:13.0*u,y:h-37.0*u,u },phase) }
     for n in 0..3 {

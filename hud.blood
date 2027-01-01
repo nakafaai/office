@@ -11,13 +11,15 @@ pub fn caption(mut v: ui.View<Msg>, key:str, label:str, ink:u32, size:f32, w:f32
 }
 
 @derive(Copy)
-priv enum Badge { Full, Close, Open }
+priv enum Badge { Full, Close, Open, Selected, Other }
 
 priv fn badge_art(mut c:ui.canvas.Ctx, u:f32, w:f32, kind:Badge, lit:bool) {
     let p=Stamp { x:0.0,y:0.0,u }
     let (base,shadow,light) = match kind {
         .Close => (0xff9689u32,0xc65863u32,0xffccb3u32)
         .Open => (0x8be4b0u32,0x469481u32,0xd1ffd1u32)
+        .Selected => (0x8be4b0u32,0x469481u32,0xd1ffd1u32)
+        .Other => (0xffdf96u32,0xd18750u32,0xfff4cbu32)
         .Full => (0xa5dfefu32,0x628bbfu32,0xe3fff9u32)
     }
     p.soft(mut c,1.0,2.0,w-2.0,17.0,COCOA)
@@ -42,7 +44,7 @@ priv fn badge_art(mut c:ui.canvas.Ctx, u:f32, w:f32, kind:Badge, lit:bool) {
                 p.put(mut c,12.0-t,5.0+t,2.0,2.0,COCOA)
             }
         }
-        .Open => ()
+        .Open | .Selected | .Other => ()
     }
 }
 
@@ -51,7 +53,7 @@ priv fn chip(mut v:ui.View<Msg>, kind:Badge, key:str, label:str, w:f32, u:f32, m
     v.stack(key,box) { mut v =>
         let lit=v.hover_within(v.scope_id())
         v.canvas("button",ui.Size { w:w*u,h:19.0*u }) { mut c,_ => badge_art(mut c,u,w,kind,lit) }
-        if kind is .Open {
+        if !(kind is .Full) && !(kind is .Close) {
             v.row("ink",ui.Box { h:.Fixed { pt:16.5*u },align:.Center }) { mut v =>
                 caption(mut v,"label",label,COCOA,9.0*u,w*u,13.0*u)
             }
@@ -66,8 +68,12 @@ pub fn hit(mut v:ui.View<Msg>,label:str,box:ui.Box,u:f32,move msg:Msg) {
     v.button_box("tap",label,box.w,box.h,st,move msg)
 }
 
-pub fn fullscreen_button(mut v:ui.View<Msg>,u:f32) {
-    chip(mut v,.Full,"full","Layar penuh",20.0,u,.Full)
+pub fn preferences(mut v:ui.View<Msg>,u:f32,id:bool) {
+    v.row("settings",ui.Box { gap:3.0*u,align:.Center,justify:.Center }) { mut v =>
+        chip(mut v,if id { .Other } else { .Selected },"english","EN",20.0,u,.Language { id:false })
+        chip(mut v,if id { .Selected } else { .Other },"indonesian","ID",20.0,u,.Language { id:true })
+        chip(mut v,.Full,"full",tr(id,"Fullscreen","Layar penuh"),20.0,u,.Full)
+    }
 }
 
 // Break on words first. Also handle unspaced paths and multibyte titles.
@@ -146,26 +152,26 @@ priv fn note(mut v:ui.View<Msg>,s:Board,a:Agent,id:u64,u:f32) {
             v.row("top",ui.Box { w:.Fixed { pt:206.0*u },h:.Fixed { pt:35.0*u },justify:.End }) { mut v =>
                 v.col("who",ui.Box { w:.Fixed { pt:136.0*u },align:.Center,justify:.Center,h:.Fill }) { mut v =>
                     caption(mut v,"name",first_name(id),COCOA,14.0*u,132.0*u,17.0*u)
-                    paragraph(mut v,"state",activity(a),134.0*u,7.2*u,1,0x366954)
+                    paragraph(mut v,"state",activity(a,s.indonesian),134.0*u,7.2*u,1,0x366954)
                 }
                 v.spacer("room",.Fixed { pt:10.0*u },.Hug)
-                chip(mut v,.Close,"close","Tutup",20.0,u,.Dismiss)
+                chip(mut v,.Close,"close",tr(s.indonesian,"Close","Tutup"),20.0,u,.Dismiss)
             }
             v.spacer("pad",.Hug,.Fixed { pt:5.0*u })
             paragraph(mut v,"task",a.title,198.0*u,8.0*u,2,COCOA)
-            let steps=std.text.replace(a.progress,"/"," dari ")
-            let progress=if a.progress=="0/0" || a.progress=="" { "" } else { "$steps langkah" }
+            let steps=std.text.replace(a.progress,"/",tr(s.indonesian," of "," dari "))
+            let progress=if a.progress=="0/0" || a.progress=="" { "" } else { tr(s.indonesian,"$steps steps","$steps langkah") }
             let detail=if s.notice!="" { s.notice.clone() } else if a.step!="" && progress!="" { "${a.step}    $progress" } else if a.step!="" { a.step.clone() } else { progress }
             if detail!="" { paragraph(mut v,"detail",detail,196.0*u,6.6*u,2,0x785046) }
             else { v.spacer("air-gap",.Hug,.Fixed { pt:7.0*u }) }
             v.row("info",ui.Box { h:.Fixed { pt:26.0*u },align:.Center,justify:.Center }) { mut v =>
-                let project=if a.project=="" || a.project=="No project" { "Tanpa proyek" } else { a.project.clone() }
+                let project=if a.project=="" || a.project=="No project" { tr(s.indonesian,"No project","Tanpa proyek") } else { a.project.clone() }
                 fact(mut v,"project",0,project,74.0,u)
                 fact(mut v,"device",1,a.machine,42.0,u)
                 fact(mut v,"model",2,if a.model=="" { a.provider.clone() } else { a.model.clone() },80.0,u)
             }
             v.spacer("tail",.Hug,.Fixed { pt:3.0*u })
-            chip(mut v,.Open,"open","Buka T3 Code",78.0,u,.Open)
+            chip(mut v,.Open,"open",tr(s.indonesian,"Open T3 Code","Buka T3 Code"),78.0,u,.Open)
         }
     }
 }
@@ -201,7 +207,7 @@ test "long text and unbroken names fit the detail card at several sizes" {
 }
 
 test "all badge variants stay inside the drawing budget" {
-    for kind in [Badge.Full,Badge.Open,Badge.Close] {
+    for kind in [Badge.Full,Badge.Open,Badge.Close,Badge.Selected,Badge.Other] {
         let c=ui.canvas.Ctx.new(ui.Rect.new(0.0,0.0,300.0,80.0),0)
         badge_art(mut c,3.0,58.0,kind,false)
         assert c.dropped()==0

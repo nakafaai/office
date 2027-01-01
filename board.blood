@@ -7,6 +7,8 @@ pub struct Room {
 }
 
 pub struct Board {
+    indonesian:bool=false
+    save_failed:bool=false
     rooms:Vec<Room>=[]
     live_rooms:u64=0
     agents: Vec<Agent> = []
@@ -56,9 +58,9 @@ pub fn clip(t: str, limit: u64) -> str {
 
 // Group real project work by its parent conversation when a team exists.
 // Do not guess the department from words in the title.
-priv fn team(agents:Vec<Agent>,i:u64) -> (str,str) {
+priv fn team(agents:Vec<Agent>,i:u64,id:bool) -> (str,str) {
     let a=agents[i]
-    let project=if a.project=="" || a.project=="No project" { "Umum" } else { a.project.clone() }
+    let project=if a.project=="" || a.project=="No project" { tr(id,"General","Umum") } else { a.project.clone() }
     let group=if a.project_id=="" { project.clone() } else { "${a.env}:${a.project_id}" }
     for other in agents {
         if other.env!=a.env || other.project_id!=a.project_id || other.project!=a.project { continue }
@@ -74,7 +76,7 @@ priv fn fill_rooms(mut s:Board,live:bool) {
         let status=s.agents[i].status
         if (running(status) || status=="waiting")!=live { continue }
         if live { s.busy+=1 }
-        let (group,name)=team(s.agents,i)
+        let (group,name)=team(s.agents,i,s.indonesian)
         let at=s.rooms.len()
         let number:u64=1
         for j in start..s.rooms.len() {

@@ -73,7 +73,8 @@ priv fn storey(mut v:ui.View<Msg>,s:Board,level:u64,h:f32,u:f32) {
     let people=occupants(s,level)
     let active=level*4<s.live_rooms
     let here=s.floor==level
-    let label=if people==0 { "Kosong" } else if active { "$people aktif" } else { "$people rehat" }
+    let id=s.indonesian
+    let label=if people==0 { tr(id,"Empty","Kosong") } else if active { tr(id,"$people active","$people aktif") } else { tr(id,"$people resting","$people rehat") }
     let box=ui.Box { w:.Fixed { pt:84.0*u },h:.Fixed { pt:h*u } }
     v.stack("floor-$level",box) { mut v =>
         let lit=v.hover_within(v.scope_id())
@@ -89,7 +90,7 @@ priv fn storey(mut v:ui.View<Msg>,s:Board,level:u64,h:f32,u:f32) {
                 caption(mut v,"count",label,0x533340,7.8*u,38.0*u,11.0*u)
             }
         }
-        hit(mut v,"Lantai ${level+1}, $label",box,u,.Go { level })
+        hit(mut v,tr(id,"Floor ${level+1}, $label","Lantai ${level+1}, $label"),box,u,.Go { level })
     }
 }
 
@@ -118,8 +119,9 @@ pub fn tower(mut v:ui.View<Msg>,s:Board,u:f32) {
             p.put(mut c,21.0,3.0,34.0,3.0,0xc17f57)
             p.put(mut c,21.0,3.0,34.0,1.0,0xffe6ae)
         }
-        if s.offline { caption(mut v,"offline","T3 terputus",0x4f303b,8.0*u,70.0*u,12.0*u) }
+        if s.offline { caption(mut v,"offline",tr(s.indonesian,"T3 offline","T3 terputus"),0x4f303b,8.0*u,70.0*u,12.0*u) }
         v.spacer("space",.Hug,.Fixed { pt:8.0*u })
-        fullscreen_button(mut v,u)
+        preferences(mut v,u,s.indonesian)
+        if s.save_failed { caption(mut v,"save",tr(s.indonesian,"Save failed","Gagal menyimpan"),0x4f303b,7.0*u,80.0*u,11.0*u) }
     }
 }
