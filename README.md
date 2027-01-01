@@ -4,7 +4,7 @@ Explore a pixel-art office populated by your T3 Code threads. Each character rep
 
 ## Build and run
 
-Use [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26) and the [native UI prerequisites](https://github.com/anomalyco/blood/blob/v0.0.26/pkg/ui/README.md) for your platform. On Windows install the Windows SDK, Visual C++ build tools, LLVM and LLD. On Apple silicon install Xcode Command Line Tools.
+Use [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30) and the [native UI prerequisites](https://github.com/anomalyco/blood/blob/v0.0.30/pkg/ui/README.md) for your platform. On Windows install the Windows SDK, Visual C++ build tools, LLVM and LLD. On Apple silicon install Xcode Command Line Tools.
 
 ```sh
 blood pkg fetch
