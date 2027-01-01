@@ -3,9 +3,10 @@ namespace office
 // The bottom storey is the first page of live work. Higher storeys hold
 // remaining live work followed by the quiet desks.
 pub fn occupants(s:Board,level:u64) -> u64 {
-    let live=(s.busy+23)/24
-    let remaining=if level<live { s.busy-level*24 } else { s.agents.len()-s.busy-(level-live)*24 }
-    if remaining>24 { 24 } else { remaining }
+    let (start,end)=floor_span(s,level)
+    let count:u64=0
+    for i in start..end { count+=s.rooms[i].desks.len() }
+    count
 }
 
 priv fn roof(mut c:ui.canvas.Ctx,u:f32) {
@@ -70,7 +71,7 @@ priv fn facade(mut c:ui.canvas.Ctx,u:f32,h:f32,here:bool,lit:bool,active:bool,co
 
 priv fn storey(mut v:ui.View<Msg>,s:Board,level:u64,h:f32,u:f32) {
     let people=occupants(s,level)
-    let active=level*24<s.busy
+    let active=level*4<s.live_rooms
     let here=s.floor==level
     let label=if people==0 { "Kosong" } else if active { "$people aktif" } else { "$people rehat" }
     let box=ui.Box { w:.Fixed { pt:84.0*u },h:.Fixed { pt:h*u } }
@@ -104,7 +105,7 @@ pub fn tower(mut v:ui.View<Msg>,s:Board,u:f32) {
                 v.spacer("air",.Hug,.Fixed { pt:12.0*unit })
                 v.row("title",ui.Box {}) { mut v =>
                     v.spacer("edge",.Fixed { pt:14.0*unit },.Hug)
-                    caption(mut v,"name","Kantor Kita",0x593440,8.6*unit,50.0*unit,12.0*unit)
+                    caption(mut v,"name","Nakafa Office",0x593440,8.6*unit,50.0*unit,12.0*unit)
                 }
             }
         }

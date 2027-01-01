@@ -1,6 +1,14 @@
 namespace office
 
+pub struct Room {
+    group:str
+    name:str
+    desks:Vec<u64>=[]
+}
+
 pub struct Board {
+    rooms:Vec<Room>=[]
+    live_rooms:u64=0
     agents: Vec<Agent> = []
     seats: Vec<u64> = []
     ids: Vec<u64> = []
@@ -46,46 +54,73 @@ pub fn clip(t: str, limit: u64) -> str {
     "$prefix…"
 }
 
-priv fn division(a: Agent) -> u64 {
-    let t = std.text.ascii_lower_str(a.title)
-    if std.text.contains(t, "film") || std.text.contains(t, "episode") || std.text.contains(t, "shot") { return 0 }
-    if std.text.contains(t, "engine") || std.text.contains(t, "fix") || std.text.contains(t, "build") || std.text.contains(t, "code") || std.text.contains(t, "floki") { return 1 }
-    if std.text.contains(t, "test") || std.text.contains(t, "check") || std.text.contains(t, "audit") || std.text.contains(t, "verif") || std.text.contains(t, "review") { return 2 }
-    3
+// Group real project work by its parent conversation when a team exists.
+// Do not guess the department from words in the title.
+priv fn team(agents:Vec<Agent>,i:u64) -> (str,str) {
+    let a=agents[i]
+    let project=if a.project=="" || a.project=="No project" { "Umum" } else { a.project.clone() }
+    let group=if a.project_id=="" { project.clone() } else { "${a.env}:${a.project_id}" }
+    for other in agents {
+        if other.env!=a.env || other.project_id!=a.project_id || other.project!=a.project { continue }
+        if other.id==a.parent && other.title!="" { return ("$group:${other.id}",other.title.clone()) }
+        if a.parent=="" && other.parent==a.id && a.title!="" { return ("$group:${a.id}",a.title.clone()) }
+    }
+    (group,project)
 }
 
-pub fn floor_count(s: Board) -> u64 {
-    let live = (s.busy + 23) / 24
-    let rest = (s.agents.len() - s.busy + 23) / 24
-    if live + rest == 0 { return 1 }
-    live + rest
+priv fn fill_rooms(mut s:Board,live:bool) {
+    let start=s.rooms.len()
+    for i in 0..s.agents.len() {
+        let status=s.agents[i].status
+        if (running(status) || status=="waiting")!=live { continue }
+        if live { s.busy+=1 }
+        let (group,name)=team(s.agents,i)
+        let at=s.rooms.len()
+        let number:u64=1
+        for j in start..s.rooms.len() {
+            if s.rooms[j].group!=group { continue }
+            if s.rooms[j].desks.len()<6 { at=j; break }
+            number+=1
+        }
+        if at==s.rooms.len() {
+            let suffix=if number>1 { " $number" } else { "" }
+            s.rooms.push(Room { group, name:"$name$suffix" })
+        }
+        s.rooms[at].desks.push(i)
+    }
+}
+
+pub fn floor_count(s:Board) -> u64 {
+    let n=(s.live_rooms+3)/4+(s.rooms.len()-s.live_rooms+3)/4
+    if n==0 { 1 } else { n }
+}
+
+pub fn floor_span(s:Board,level:u64) -> (u64,u64) {
+    let top=(s.live_rooms+3)/4
+    let start=if level<top { level*4 } else { s.live_rooms+(level-top)*4 }
+    let end=if level<top { s.live_rooms } else { s.rooms.len() }
+    (start,if start+4<end { start+4 } else { end })
 }
 
 pub fn arrange(mut s: Board) {
-    let ordered: Vec<u64> = []
-    for i in 0..s.agents.len() {
-        if running(s.agents[i].status) || s.agents[i].status == "waiting" { ordered.push(i) }
-    }
-    s.busy = ordered.len()
-    for i in 0..s.agents.len() {
-        if !running(s.agents[i].status) && s.agents[i].status != "waiting" { ordered.push(i) }
-    }
+    s.rooms=[]
+    s.busy=0
+    fill_rooms(mut s,true)
+    s.live_rooms=s.rooms.len()
+    fill_rooms(mut s,false)
     if s.floor >= floor_count(s) { s.floor = 0 }
-    // Each floor has its own set of distinct names and models.
-    let live = (s.busy + 23) / 24
-    let start = if s.floor < live { s.floor * 24 } else { s.busy + (s.floor - live) * 24 }
-    let end = if s.floor < live { s.busy } else { ordered.len() }
+    let (start,end)=floor_span(s,s.floor)
     let seats: Vec<u64> = []
     let ids: Vec<u64> = []
-    for _i in 0..24 { seats.push(EMPTY); ids.push(EMPTY) }
     let residents: Vec<str> = []
-    for _slot in 0..24 { residents.push("") }
+    for _i in 0..24 { seats.push(EMPTY); ids.push(EMPTY); residents.push("") }
     let has_selection = false
-
     for k in 0..24 {
-        if start + k >= end { break }
-        let i = ordered[start + k]
-        let group = division(s.agents[i])
+        let group=k/6
+        if start+group>=end { break }
+        let desk=k%6
+        if desk>=s.rooms[start+group].desks.len() { continue }
+        let i=s.rooms[start+group].desks[desk]
         let key = key_of(s.agents[i])
         let seed = seed_for(key)
         let identity = seed % 64
@@ -106,16 +141,11 @@ pub fn arrange(mut s: Board) {
             }
         }
         let order: Vec<u64> = [1,3,5,0,2,4]
-        for offset in 0..24 {
-            let spot = ((group + offset / 6) % 4) * 6 + order[offset % 6]
-            if seats[spot] == EMPTY {
-                seats[spot] = i
-                ids[spot] = identity
-                residents[spot] = key.clone()
-                if s.selected == key { has_selection = true }
-                break
-            }
-        }
+        let spot=group*6+order[desk]
+        seats[spot]=i
+        ids[spot]=identity
+        residents[spot]=key.clone()
+        if s.selected==key { has_selection=true }
     }
     if !has_selection { s.selected = "" }
     s.seats = move seats
@@ -171,4 +201,23 @@ test "empty office is navigable" {
     arrange(mut board)
     for seat in board.seats { assert seat == EMPTY }
     assert floor_count(board) == 1
+}
+
+test "new projects create rooms and additional floors without mixing devices or statuses" {
+    let board=Board {}
+    for i in 0..11 {
+        board.agents.push(Agent {
+            id:"thread-$i",env:"local",project:"Project $i",project_id:"project-$i",title:"Work $i",model:"model",
+            provider:"test",status:if i<9 { "running" } else { "completed" },activity:"",progress:"",step:"",updated:"",machine:"PC",parent:""
+        })
+    }
+    arrange(mut board)
+    assert board.rooms.len()==11 && floor_count(board)==4
+    assert occupants(board,0)==4 && occupants(board,2)==1 && occupants(board,3)==2
+    for i in 0..11 { assert board.rooms[i].name=="Project $i" }
+    board.agents[1].project="Project 0"
+    board.agents[1].project_id="project-0"
+    board.agents[1].parent="thread-0"
+    arrange(mut board)
+    assert board.rooms[0].name=="Work 0" && board.rooms[0].desks.len()==2
 }

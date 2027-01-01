@@ -2,11 +2,10 @@ namespace office
 
 pub fn color(value: u32) -> ui.Color { ui.Color.from_rgb(value, 1.0) }
 
-priv fn title_of(index: u64) -> str {
-    match index { 0 => "Studio Film", 1 => "Bengkel", 2 => "Ruang Riset", _ => "Kreasi" }
-}
-
 priv fn draw_room(mut v: ui.View<Msg>, s: Board, index: u64, u: f32) {
+    let (start,end)=floor_span(s,s.floor)
+    if start+index>=end { return }
+    let name=s.rooms[start+index].name
     let box = ui.Box { w: .Fixed { pt: ROOM_W*u }, h: .Fixed { pt: ROOM_H*u } }
     v.stack("room-$index", box) { mut v =>
         v.canvas("scene",ui.Size { w: ROOM_W*u, h: ROOM_H*u }) { mut c, _ =>
@@ -19,7 +18,7 @@ priv fn draw_room(mut v: ui.View<Msg>, s: Board, index: u64, u: f32) {
         }
         v.col("signs",ui.Box { align: .Center, ..box }) { mut v =>
             v.row("title",ui.Box { h: .Fixed { pt: 22.0*u }, align: .Center, justify: .Center }) { mut v =>
-                caption(mut v,"room-name",title_of(index),0x553832,8.5*u,60.0*u,11.0*u)
+                room_name(mut v,name,u)
             }
             for row in 0..2 {
                 v.row("line-$row",ui.Box { h: .Fixed { pt: PITCH_Y*u }, justify: .Center }) { mut v =>
@@ -56,8 +55,11 @@ priv fn campus(mut v: ui.View<Msg>, s: Board, w: f32, u: f32) {
             v.canvas("trees-$n",ui.Size { w, h: MAP_H*u }) { mut c, _ => orchard(mut c,u,w,n/4,n%4) }
         }
         v.col("village",ui.Box { gap: 14.0*u, justify: .Center, ..box }) { mut v =>
+            let (start,end)=floor_span(s,s.floor)
+            if end==start { caption(mut v,"empty",if s.offline { "T3 terputus" } else { "Kantor sedang sepi" },0x513744,10.0*u,130.0*u,18.0*u) }
             for row in 0..2 {
-                v.row("row-$row",ui.Box { gap: 20.0*u, justify: .Center }) { mut v =>
+                if start+row*2>=end { break }
+                v.row("row-$row",ui.Box { w:.Fill,gap:20.0*u,justify:.Center }) { mut v =>
                     draw_room(mut v,s,row*2,u)
                     draw_room(mut v,s,row*2+1,u)
                 }

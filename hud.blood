@@ -112,6 +112,11 @@ pub fn paragraph(mut v:ui.View<Msg>, key:str, source:str, width:f32, size:f32, c
     }
 }
 
+pub fn room_name(mut v:ui.View<Msg>,name:str,u:f32) {
+    let title=fit(mut v,name,94.0*u,ui.Font.sized(7.5*u,16))
+    caption(mut v,"room-name",title,0x553832,8.6*u,96.0*u,11.0*u)
+}
+
 pub fn desk_task(mut v:ui.View<Msg>,summary:str,u:f32) {
     let font=ui.Font.aligned(5.25*u,17,.Center)
     let rows=lines(mut v,summary,54.0*u,font,2)
