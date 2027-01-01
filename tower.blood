@@ -30,11 +30,14 @@ priv fn roof(mut c:ui.canvas.Ctx,u:f32) {
     p.put(mut c,15.0,12.0,48.0,1.0,0xfff3b0)
 }
 
-priv fn facade(mut c:ui.canvas.Ctx,u:f32,h:f32,here:bool,lit:bool,active:bool,count:u64) {
+@derive(Copy)
+priv enum FloorHighlight { Normal, Hover, Selected }
+
+priv fn facade(mut c:ui.canvas.Ctx,u:f32,h:f32,highlight:FloorHighlight,active:bool,count:u64) {
     let p=Stamp { x:0.0,y:0.0,u }
     let ink=0x533340u32
     p.put(mut c,8.0,0.0,66.0,h,ink)
-    p.put(mut c,9.0,0.0,57.0,h-2.0,if here || lit { 0xffcb76 } else { 0xdc9367 })
+    p.put(mut c,9.0,0.0,57.0,h-2.0,if !(highlight is .Normal) { 0xffcb76 } else { 0xdc9367 })
     p.put(mut c,66.0,0.0,6.0,h-2.0,0x985665)
     p.put(mut c,10.0,0.0,55.0,1.0,0xffedb5)
     if h>=28.0 {
@@ -56,8 +59,8 @@ priv fn facade(mut c:ui.canvas.Ctx,u:f32,h:f32,here:bool,lit:bool,active:bool,co
     }
     let y=if h>=28.0 { h-15.0 } else { (h-13.0)*0.5 }
     p.soft(mut c,11.0,y,53.0,12.0,ink)
-    p.soft(mut c,12.0,y+1.0,51.0,10.0,if here { 0x91edbb } else if lit { 0xffed97 } else { 0xffe6b9 })
-    if here {
+    p.soft(mut c,12.0,y+1.0,51.0,10.0,if highlight is .Selected { 0x91edbb } else if highlight is .Hover { 0xffed97 } else { 0xffe6b9 })
+    if highlight is .Selected {
         for i in 0..6 {
             let t=i.to_f32()
             p.put(mut c,76.0+t,y+5.0-t,1.0,2.0+2.0*t,ink)
@@ -77,9 +80,9 @@ priv fn storey(mut v:ui.View<Msg>,s:Board,level:u64,h:f32,u:f32) {
     let label=if people==0 { tr(id,"Empty","Kosong") } else if active { tr(id,"$people active","$people aktif") } else { tr(id,"$people resting","$people rehat") }
     let box=ui.Box { w:.Fixed { pt:84.0*u },h:.Fixed { pt:h*u } }
     v.stack("floor-$level",box) { mut v =>
-        let lit=v.hover_within(v.scope_id())
+        let highlight=if here { FloorHighlight.Selected } else if v.hover_within(v.scope_id()) { FloorHighlight.Hover } else { FloorHighlight.Normal }
         v.canvas("front",ui.Size { w:84.0*u,h:h*u }) { mut c,_ =>
-            facade(mut c,u,h,here,lit,active,people)
+            facade(mut c,u,h,highlight,active,people)
         }
         let top=if h>=28.0 { h-15.0 } else { (h-13.0)*0.5 }
         v.col("plaque",box) { mut v =>
